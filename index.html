@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b2529"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><style>[hidden]{display:none!important}</style></head><body>
 <title>Car dashboard</title>
-<meta name="claude:search" content="A tablet dashboard for a car, fed by an OBD-II Bluetooth adapter. Shows speed, a full-width rev counter, coolant, fuel, battery and engine load, with live sensor graphs, a trip computer and a fault code reader. Opens on a simulated drive. Petrol green at night, pale aluminium by day. Also known as a digital instrument cluster, car gauge display or OBD2 scanner.">
+<meta name="claude:search" content="A tablet dashboard for a car, fed by an OBD-II Bluetooth adapter. The main screen is a 3D scene: a car on a moving road inside a curved rev counter. Shows speed, coolant, fuel, battery and engine load, with live sensor graphs, a trip computer and a fault code reader. Opens on a simulated drive. Petrol green at night, pale aluminium by day. Also known as a digital instrument cluster, car gauge display or OBD2 scanner.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
@@ -67,6 +67,22 @@ nav b{display:inline-block;min-width:24px;margin-left:6px;border-radius:12px;bac
 .bar u{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--hot)}
 .bad strong{color:var(--hot)}.bad .bar i{background:var(--hot)}
 
+/* 3D drive view */
+.stage{position:relative;margin-inline:calc(-1*max(2.6vw,16px,env(safe-area-inset-left,0px))) calc(-1*max(2.6vw,16px,env(safe-area-inset-right,0px)))}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+.three .tach{display:none}
+#drive:not(.three) .stage{display:none}
+#drive.three{padding-block:0 14px}
+@media(min-width:821px) and (orientation:landscape){
+#drive.three{position:relative;grid-template-rows:minmax(0,1fr)}
+.three .stage{position:absolute;inset:0;margin:0}
+.three .low{position:relative;pointer-events:none;align-self:end;align-items:end;grid-template-columns:minmax(0,1fr) minmax(0,26%);justify-content:space-between}
+.three .speed{grid-template-columns:auto auto;justify-content:start;row-gap:16px}
+.three .side{grid-row:2;grid-column:1/-1;display:flex;gap:30px}
+.three #speed{font-size:clamp(100px,min(15vw,34vh),260px)}
+.three .gauges{gap:clamp(8px,1.8vh,18px)}
+}
+
 /* engine */
 .eng{display:grid;grid-template-columns:minmax(280px,4fr) minmax(0,7fr);gap:3vw}
 .list{display:grid;align-content:start}
@@ -132,6 +148,7 @@ dl{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 <main id="main">
 <section id="drive" class="x">
+<div class="stage"><canvas id="scene" role="img" aria-label="Car on the road inside the rev counter"></canvas></div>
 <div class="tach"><svg id="tach" role="img" aria-label="Engine speed"></svg></div>
 <div class="low">
 <div class="speed">
@@ -179,10 +196,11 @@ dl{grid-template-columns:repeat(2,minmax(0,1fr))}
 <nav id="nav" aria-label="Views"></nav>
 
 <script src="obd.js"></script>
+<script src="three.min.js" async id="three"></script>
 <script>{
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('cardash.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('cardash.'+k,JSON.stringify(v))}catch{}}};
-const set=Object.assign({units:'km',display:'auto',fuelType:'petrol',litres:1.6,redline:6000,maxRpm:7000,limit:120,hot:108},store.get('set',{}));
+const set=Object.assign({look:'3d',units:'km',display:'auto',fuelType:'petrol',litres:1.6,redline:6000,maxRpm:7000,limit:120,hot:108},store.get('set',{}));
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const K=0.621371;
 
@@ -329,7 +347,7 @@ addEventListener('pagehide',saveTrip);
 $('full').onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{$('full').textContent='Full screen is not available here'}};
 
 /* ---- settings ---- */
-const F=[['units','Units',[['km','Kilometres'],['mi','Miles']]],['display','Display',[['auto','Automatic'],['day','Day'],['night','Night']]],
+const F=[['look','Drive screen',[['3d','3D'],['flat','Flat']]],['units','Units',[['km','Kilometres'],['mi','Miles']]],['display','Display',[['auto','Automatic'],['day','Day'],['night','Night']]],
 ['fuelType','Fuel',[['petrol','Petrol'],['diesel','Diesel']]],['litres','Engine size, litres',[.6,8,.1]],['redline','Redline, rpm',[2000,12000,100]],
 ['maxRpm','Rev counter ends at, rpm',[3000,14000,500]],['limit','Speed warning, km/h',[20,300,5]],['hot','Coolant warning, °C',[80,130,1]]];
 $('form').innerHTML=F.map(([k,n,o])=>`<div class="f"><label for="s-${k}">${n}</label>${Array.isArray(o[0])?`<select id="s-${k}">${o.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select>`:`<input id="s-${k}" type="number" inputmode="decimal" min="${o[0]}" max="${o[1]}" step="${o[2]}">`}</div>`).join('');
@@ -338,14 +356,29 @@ if(Array.isArray(o[0]))set[k]=el.value;else{const v=parseFloat(el.value);if(!isN
 store.set('set',set);apply()}}
 function apply(){
 document.documentElement.dataset.display=set.display;
-$('spUnit').textContent=unit('speed');drawTach();drawGauges();showTrip();slow()}
+$('spUnit').textContent=unit('speed');look();drawTach();drawGauges();showTrip();slow()}
+
+/* ---- 3D drive view: falls back to the flat rev counter whenever it cannot run ---- */
+let scene=null,no3d=false,mood='';
+const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
+function tint(){
+const p={};for(const k of ['bg','ink','off','hot']){probe.style.color=`var(--${k})`;p[k]=getComputedStyle(probe).color}
+const m=JSON.stringify(p);if(m===mood||!scene)return;mood=m;const n=p.bg.match(/[\d.]+/g).map(Number);scene.theme(p,n[0]+n[1]+n[2]<380)}
+function look(){
+const want=set.look==='3d'&&!no3d&&!!window.THREE&&!!window.Scene3D;
+$('drive').classList.toggle('three',want);
+if(want&&!scene){try{scene=Scene3D($('scene'));mood=''}catch(e){no3d=true;$('drive').classList.remove('three');return}}
+if(want){tint();scene.resize()}}
+$('scene').addEventListener('scenelost',()=>{no3d=true;look();drawTach()});
+$('three').addEventListener('load',()=>{const s=document.createElement('script');s.src='scene3d.js';
+s.onload=()=>Promise.race([document.fonts.load('600 40px "Barlow Semi Condensed"'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(()=>{look();drawTach()});document.body.append(s)});
 
 /* ---- views ---- */
 const V=[['drive','Drive'],['engine','Engine'],['trip','Trip'],['faults','Faults'],['setup','Setup']];
 $('nav').innerHTML=V.map(([v,n])=>`<button data-v="${v}">${n}</button>`).join('');
 let view='drive';
 function go(v){view=v;for(const [x] of V){$(x).hidden=x!==v;const b=$('nav').querySelector(`[data-v=${x}]`);x===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}
-$('main').scrollTop=0;if(v==='drive')drawTach();if(v==='setup')$('log').textContent=logs.length?logs.slice().reverse().join('\n'):'Nothing yet';
+$('main').scrollTop=0;if(v==='drive'){look();drawTach()}if(v==='setup')$('log').textContent=logs.length?logs.slice().reverse().join('\n'):'Nothing yet';
 if(v==='faults'&&!codes&&!busy&&(state==='demo'||state==='live'))talk(async()=>{});slow()}
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)};
 $('tripReset').onclick=()=>{trip=fresh();ptAcc=0;saveTrip();showTrip()};
@@ -365,12 +398,15 @@ for(const [k,lo,hi,,bad] of G){const e=$('g-'+k),x=val(k);e.querySelector('stron
 e.querySelector('i').style.transform=`scaleX(${x==null?0:Math.min(1,Math.max(0,(x-lo)/(hi-lo)))})`;e.classList.toggle('bad',x!=null&&bad(x))}}
 else if(view==='engine')showEngine();else if(view==='trip')showTrip()}
 setInterval(()=>{const t=performance.now();for(const [k] of SENS){if(!vals[k])continue;const h=hist[k]??=[];h.push([t,val(k)]);while(h.length&&t-h[0][0]>60000)h.shift()}integrate();slow()},250);
-setInterval(saveTrip,10000);
+setInterval(saveTrip,10000);setInterval(tint,1000);
+let was=performance.now();
 (function frame(){
-const r=val('rpm')??0;shown=calm.matches?r:shown+(r-shown)*.18;
-if(view==='drive'&&litClip){const x=Math.min(1,shown/set.maxRpm)*tachW;litClip.setAttribute('width',x);needle.setAttribute('transform',`translate(${x})`)}
+const t=performance.now(),dt=(t-was)/1000;was=t;
+const r=val('rpm')??0;shown=calm.matches?r:shown+(r-shown)*(1-Math.exp(-dt*11));
+if(view==='drive'&&scene&&$('drive').classList.contains('three'))scene.draw({rpm:shown,speed:val('speed')??0,max:set.maxRpm,red:set.redline,still:calm.matches},dt);
+else if(view==='drive'&&litClip){const x=Math.min(1,shown/set.maxRpm)*tachW;litClip.setAttribute('width',x);needle.setAttribute('transform',`translate(${x})`)}
 requestAnimationFrame(frame)})();
-const ro=new ResizeObserver(()=>{drawTach();slow()});ro.observe($('main'));
+const ro=new ResizeObserver(()=>{look();drawTach();slow()});ro.observe($('main'));
 
 car=null;drawList();apply();go('drive');use(o=>new OBD.Demo(o));
 }</script>
