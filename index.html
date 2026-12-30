@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07060d"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><style>[hidden]{display:none!important}</style></head><body>
 <title>Car dashboard</title>
-<meta name="claude:search" content="A tablet dashboard for a car, fed by an OBD-II Bluetooth adapter and styled as a racing game HUD. A round rev counter with speed, shift lights and throttle, plus coolant, fuel, battery and load bars, sits over a first-person neon city road that moves with your speed. Also has sensor graphs, a trip computer and a fault code reader. Opens with a start screen and a 3D garage where you pick your car, then runs a simulated drive. Also known as a digital instrument cluster or OBD2 scanner.">
+<meta name="claude:search" content="A tablet dashboard for a car, fed by an OBD-II Bluetooth adapter and styled as a racing game HUD. A round rev counter with speed, shift lights and throttle, plus coolant, fuel, battery and load bars, sits over a neon 3D map that follows your GPS position, or a first-person neon city road. Also has sensor graphs, a trip computer and a fault code reader. Opens with a start screen and a 3D garage where you pick your car, then runs a simulated drive. Also known as a digital instrument cluster or OBD2 scanner.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
@@ -100,6 +100,23 @@ background:radial-gradient(60% 75% at 0 100%,#07060df2 20%,#07060d00 75%),radial
 .three .side>:last-child{flex-basis:100%}.three .gf{max-width:240px;margin-inline:auto}
 }
 
+/* 3D map */
+#map{position:absolute;inset:0;overflow:hidden;visibility:hidden;touch-action:none}
+#map canvas{position:absolute;left:0;top:0;touch-action:none}
+#map .maplibregl-canvas-container{position:absolute;inset:0;cursor:grab}
+#map .maplibregl-marker{position:absolute;left:0;top:0}#map .maplibregl-control-container{display:none}
+.mapped #map{visibility:visible}.mapped #scene{visibility:hidden}
+.pin{width:44px;height:44px;background:var(--acc);clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
+#rider{position:absolute;left:0;top:0;width:360px;height:240px;pointer-events:none;display:none}
+.mapped:not(.free) #rider{display:block}
+.mapBar,#street,#credit{display:none;position:absolute;z-index:3}
+.wantmap .mapBar{display:flex;gap:8px;top:72px;left:max(2.6vw,16px,env(safe-area-inset-left,0px));align-items:center;flex-wrap:wrap;max-width:340px}
+.mapBar .btn{min-height:48px;padding:6px 18px;font-size:16px;text-decoration:none;display:flex;align-items:center}
+.mapBar span:not(:empty){background:#07060db3;padding:4px 10px;color:var(--cy);text-shadow:0 0 6px var(--bg),0 0 3px var(--bg);font-size:16px}
+.mapped #street:not(:empty){display:block;top:74px;left:50%;transform:translateX(-50%);max-width:40vw;background:#07060dd9;color:var(--acc);font:700 22px/1.2 var(--num);padding:8px 26px;clip-path:var(--cut);text-align:center}
+.mapped #credit{display:block;top:74px;right:max(2.6vw,16px,env(safe-area-inset-right,0px));font-size:12px;color:var(--ink);text-shadow:0 0 4px var(--bg),0 0 2px var(--bg)}#credit a{color:inherit}
+.mapped .stage::after{background:linear-gradient(#07060dcc,#07060d00 20%),linear-gradient(#07060d00 62%,#07060de0 84%),radial-gradient(48% 66% at 0 100%,#07060df8 45%,#07060d00 78%),radial-gradient(44% 70% at 100% 100%,#07060de6 25%,#07060d00 78%)!important}
+
 /* engine */
 .eng{display:grid;grid-template-columns:minmax(280px,4fr) minmax(0,7fr);gap:3vw}
 .list{display:grid;align-content:start}
@@ -138,6 +155,7 @@ pre{margin:0;max-height:220px;overflow:auto;background:var(--panel);padding:12px
 summary{padding-block:10px;cursor:pointer;color:var(--dim)}
 
 @media(max-width:820px),(orientation:portrait){
+#drive.wantmap{position:relative}#drive.three.mapped{grid-template-rows:44vh auto}.wantmap .mapBar{top:8px;max-width:none;right:16px}.mapped #street:not(:empty){top:100px;font-size:17px;padding:6px 18px;max-width:80vw}.mapped #credit{top:68px;right:10px;font-size:11px}.mapped .mapBar .btn{padding:6px 14px;font-size:15px}
 #drive{grid-template-rows:auto;align-content:start}#drive.three{padding-top:0;grid-template-rows:30vh auto;gap:0}
 .low{grid-template:"dial" "side" "bars"/minmax(0,1fr);gap:16px}
 .dial{width:min(74vw,38vh);margin-inline:auto}.three .dial{margin-top:-7vh}
@@ -249,7 +267,9 @@ padding:max(20px,env(safe-area-inset-top,0px)) max(3vw,20px,env(safe-area-inset-
 
 <main id="main">
 <section id="drive" class="x">
-<div class="stage"><canvas id="scene" role="img" aria-label="Neon road ahead, moving at your speed"></canvas></div>
+<div class="stage"><canvas id="scene" role="img" aria-label="Neon road ahead, moving at your speed"></canvas><div id="map" role="region" aria-label="3D map around your car"></div><div id="rider"></div></div>
+<div class="mapBar"><button class="btn" id="mBack" hidden>Back to my car</button><button class="btn alt" id="mGps">Use my GPS</button><a class="btn alt" id="mGoogle" target="_blank" rel="noopener">Google Maps</a><span id="mNote" role="status"></span></div>
+<div id="street"></div><div id="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a></div>
 <div class="low">
 <div class="gauges" id="gauges"></div>
 <div class="side"><div><strong id="use">–</strong><span id="useUnit">L/100 km</span></div><div><strong id="hTrip">–</strong><span id="hTripU">km trip</span></div><div><strong id="hTime">–</strong>driving time</div>
@@ -291,8 +311,9 @@ padding:max(20px,env(safe-area-inset-top,0px)) max(3vw,20px,env(safe-area-inset-
 </div>
 <div><h2>Your car</h2><div class="mine"><img id="mPic" alt="" hidden><div><strong id="mName"></strong><span id="mSpec"></span></div><button class="btn alt" id="mGo">Change car</button></div>
 <h2>Settings</h2><div id="form" style="display:grid;gap:10px"></div>
+<button class="btn" id="install" hidden>Install as an app</button>
 <button class="btn alt" id="full">Full screen</button>
-<p class="foot">Concept car model: “Car Concept” by Eric Chadwick, © 2024 Darmstadt Graphics Group, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, simplified. Other cars by Rgsdev, CC0.</p></div>
+<p class="foot">Map data © OpenStreetMap contributors, tiles by OpenFreeMap. Concept car model: “Car Concept” by Eric Chadwick, © 2024 Darmstadt Graphics Group, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, simplified. Other cars by Rgsdev, CC0.</p></div>
 </div></section>
 </main>
 
@@ -303,7 +324,8 @@ padding:max(20px,env(safe-area-inset-top,0px)) max(3vw,20px,env(safe-area-inset-
 <script>{
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('cardash.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('cardash.'+k,JSON.stringify(v))}catch{}}};
-const set=Object.assign({look:'3d',units:'km',fuelType:'petrol',litres:1.6,redline:6000,maxRpm:7000,limit:120,hot:108,intro:'on',car:'',cars:{}},store.get('set',{}));
+const set=Object.assign({look:'map',gps:'',units:'km',fuelType:'petrol',litres:1.6,redline:6000,maxRpm:7000,limit:120,hot:108,intro:'on',car:'',cars:{}},store.get('set',{}));
+if(!set.v){set.v=2;if(set.look==='3d')set.look='map'}
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const K=0.621371;
 
@@ -441,7 +463,7 @@ if(real){try{await prePick(c)}catch(e){$('cErr').textContent=explain(e);return}}
 if(old)await old.stop();
 car=c;codes=null;busy=false;$('ask').hidden=true;for(const k in vals)delete vals[k];for(const k in hist)delete hist[k];
 trip=real?Object.assign(fresh(),store.get('trip',{})):sample();ptAcc=0;showFaults();
-try{await c.start();if(car===c&&real){go('drive');awake()}}
+try{await c.start();if(car===c&&real){if(place)place.start();go('drive');awake()}}
 catch(e){if(car!==c)return;state='off';$('link').dataset.s='off';$('linkText').textContent='Not connected';$('connectTop').hidden=false;$('cErr').textContent=explain(e)}
 }
 // The device chooser must open straight from the tap, before the current source is stopped.
@@ -465,10 +487,12 @@ let lock=null;
 async function awake(){try{lock=await navigator.wakeLock.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveTrip();else if(state!=='demo')awake()});
 addEventListener('pagehide',saveTrip);
+let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('install').hidden=false});addEventListener('appinstalled',()=>{$('install').hidden=true});
+$('install').onclick=()=>{if(ask){ask.prompt();ask=null;$('install').hidden=true}};
 $('full').onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{$('full').textContent='Full screen is not available here'}};
 
 /* ---- settings ---- */
-const F=[['intro','Opening screen',[['on','On'],['off','Off']]],['look','Drive screen',[['3d','3D'],['flat','Flat']]],['units','Units',[['km','Kilometres'],['mi','Miles']]],
+const F=[['intro','Opening screen',[['on','On'],['off','Off']]],['look','Drive screen',[['map','3D map'],['3d','Neon road'],['flat','Flat']]],['units','Units',[['km','Kilometres'],['mi','Miles']]],
 ['fuelType','Fuel',[['petrol','Petrol'],['diesel','Diesel']]],['litres','Engine size, litres',[.6,8,.1]],['redline','Redline, rpm',[2000,12000,100]],
 ['maxRpm','Rev counter ends at, rpm',[3000,14000,500]],['limit','Speed warning, km/h',[20,300,5]],['hot','Coolant warning, °C',[80,130,1]]];
 $('form').innerHTML=F.map(([k,n,o])=>`<div class="f"><label for="s-${k}">${n}</label>${Array.isArray(o[0])?`<select id="s-${k}">${o.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select>`:`<input id="s-${k}" type="number" inputmode="decimal" min="${o[0]}" max="${o[1]}" step="${o[2]}">`}</div>`).join('');
@@ -504,8 +528,8 @@ intro=mode;held=false;draft={};at=set.car||'hatch';const el=$('intro');clearTime
 el.setAttribute('aria-label',mode==='start'?'Opening screen':'Choose your car');
 const has=!!set.car;$('iStart').hidden=mode!=='start';$('iChange').hidden=!has;$('iClose').hidden=mode==='start'||!has;$('iGo').firstChild.textContent=has?'Drive':'Choose your car';
 if(mode==='start'){$('iName').textContent=has?nameOf(at):'Car dashboard';$('iSpec').textContent=has?(carOf(at).name?CARS[at][0]+', ':'')+specOf(carOf(at)):'Pick the car that matches yours and the gauges set themselves up.';
-$('iBoot').innerHTML=[['Gauges','ready'],['Road view',set.look==='3d'?'on':'flat'],['Adapter','not connected'],['Speed warning',fmt(conv('speed',set.limit))+' '+unit('speed')]].map(([a,b])=>`<li>${a} <b>${b}</b></li>`).join('');
-if(has)auto=setTimeout(count,set.look==='3d'?6000:0)}
+$('iBoot').innerHTML=[['Gauges','ready'],['View',{map:'3D map','3d':'neon road'}[set.look]||'flat'],['Adapter','not connected'],['Speed warning',fmt(conv('speed',set.limit))+' '+unit('speed')]].map(([a,b])=>`<li>${a} <b>${b}</b></li>`).join('');
+if(has)auto=setTimeout(count,set.look!=='flat'?6000:0)}
 else drawGarage();
 stage();pose();(mode==='start'?$('iGo'):$('iPick')).focus({preventScroll:true})}
 // With a car already chosen the opening screen moves on by itself, once the car has been seen; touching the car stops that.
@@ -537,10 +561,46 @@ addEventListener('resize',()=>{if(gar)gar.resize()});
 let scene=null,no3d=false;
 const palette=()=>{const c=getComputedStyle(document.documentElement),p={};for(const k of ['bg','ink','off','hot','acc','cy'])p[k]=c.getPropertyValue('--'+k).trim();return p};
 function look(){
-const want=set.look==='3d'&&!no3d&&!!window.THREE&&!!window.Scene3D;
+const want=set.look!=='flat'&&!no3d&&!!window.THREE&&!!window.Scene3D;
 $('drive').classList.toggle('three',want);
 if(want&&!scene){try{scene=Scene3D($('scene'),palette())}catch(e){no3d=true;$('drive').classList.remove('three');document.body.classList.remove('hud');return}}
-document.body.classList.toggle('hud',want&&!$('drive').hidden);if(want)scene.resize()}
+document.body.classList.toggle('hud',want&&!$('drive').hidden);if(want)scene.resize();needMap()}
+
+/* ---- 3D map: the neon road stays on screen until the map and a position are both there ---- */
+let map=null,rider=null,riding='',mapDead=false,mapAsked=false,lean=0;
+let place=null;
+const js=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.body.append(s)});
+function needMap(){
+const want=set.look==='map'&&!no3d&&!mapDead&&!framed&&$('drive').classList.contains('three');
+$('drive').classList.toggle('wantmap',want);
+if(!want){$('drive').classList.remove('mapped');return}
+if(map){map.resize();return}
+if(mapAsked||!navigator.onLine)return;mapAsked=true;
+js('maplibre-gl.js').then(()=>js('map.js')).then(()=>{
+place=Place();if(set.gps==='on'||state==='live')place.start();
+map=MapView($('map'),palette(),{ready(){},free(f){$('drive').classList.toggle('free',f);$('mBack').hidden=!f},drop:()=>innerWidth>820&&innerWidth>innerHeight?.16:.34,fail(e){console.warn('Map:',e&&e.message)}})})
+.catch(e=>{if(map){map.stop();map=null}if(window.maplibregl)mapDead=true;mapAsked=false;console.warn('Map:',e&&e.message)})}
+addEventListener('online',needMap);
+function drawMap(v,dt){
+if(!place||!map||set.look!=='map'||mapDead)return false;
+place.demo(state==='demo');const before=place.heading;place.step(v==null?null:v/3.6,dt);
+const on=!!place.at&&map.loaded();if($('drive').classList.contains('mapped')!==on){$('drive').classList.toggle('mapped',on);if(on)map.resize()}
+if(!on){if(place.at)map.draw(place,0,dt,true);return false}
+map.draw(place,v==null?place.speed:v/3.6,dt,calm.matches);
+if(!map.free){const turn=((place.heading-before+540)%360-180)/Math.max(dt,.001);lean+=(Math.max(-.5,Math.min(.5,-turn*.014))-lean)*Math.min(1,dt*3);
+if(!rider&&window.Garage){const c=document.createElement('canvas');c.dataset.still=1;c.style.cssText='width:100%;height:100%';$('rider').append(c);try{rider=Garage(c,palette());rider.resize()}catch{rider={show:async()=>{},draw(){}}}}
+else if(!rider&&!riding){riding='wait';js('garage.js').catch(()=>{})}
+if(rider){const id=set.car||'hatch',p=carOf(id).paint;if(riding!==id+p){riding=id+p;rider.show(id,p).catch(()=>{})}rider.draw(dt,'road',true,lean)}
+const q=map.screen();if(q)$('rider').style.transform=`translate(${(q[0]-180).toFixed(1)}px,${(q[1]-136).toFixed(1)}px)`}
+return true}
+function mapNotes(){if(!place){$('mNote').textContent=navigator.onLine?'Loading map':'No internet for the map';return}
+const demo=place.source==='demo',on=place.on();
+$('mNote').textContent=place.error||(!navigator.onLine?'No internet for the map':!map||!map.loaded()?'Loading map':demo?'Sample route, Tunis':place.source==='gps'?place.fresh()?`GPS ±${Math.round(place.accuracy)} m`:'GPS signal lost':'');
+$('mGps').textContent=on&&state==='demo'?'Sample route':'Use my GPS';$('mGps').hidden=on&&state!=='demo';
+$('street').textContent=map&&$('drive').classList.contains('mapped')?map.road():'';
+if(place.at)$('mGoogle').href=`https://www.google.com/maps/@?api=1&map_action=map&center=${place.at[1].toFixed(6)},${place.at[0].toFixed(6)}&zoom=17`}
+$('mGps').onclick=()=>{if(!place)return;if(place.on()){place.stop();set.gps=''}else{place.start();set.gps='on'}store.set('set',set);if(map&&map.free)map.recentre();mapNotes()};
+$('mBack').onclick=()=>map.recentre();
 $('scene').addEventListener('scenelost',()=>{no3d=true;look()});
 $('three').addEventListener('load',()=>{if(intro)stage();const s=document.createElement('script');s.src='scene3d.js';
 s.onload=()=>Promise.race([document.fonts.load('700 40px "Chakra Petch"'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(()=>{look()});document.body.append(s)});
@@ -564,7 +624,7 @@ const c=val('coolant'),b=val('volts'),f=val('fuel');
 const a=c>=set.hot?`Coolant at ${fmt(c)} °C. Stop when safe.`:v>set.limit?`Over ${fmt(conv('speed',set.limit))} ${unit('speed')}`:b!=null&&b<lowV()?`Battery low, ${fmt(b,1)} V`:f!=null&&f<=10?`Fuel low, ${fmt(f)}%`:'';
 if($('alert').textContent!==a){$('alert').textContent='';if(a){const s=document.createElement('span');s.textContent=a;$('alert').append(s)}}
 $('drive').classList.toggle('over',v>set.limit);
-if(view==='drive'){
+if(view==='drive'){mapNotes();
 $('speed').textContent=v==null?'–':fmt(conv('speed',v));$('rpmNum').textContent=r==null?'–':Math.round(r/10)*10;
 const q=flow(),moving=v>5;$('use').textContent=q==null?'–':moving?fmt(Math.min(set.units==='mi'?199:99,eco(q,v)),1):fmt(q,1);$('useUnit').textContent=moving||q==null?ecoU():'L/h';
 const mi=set.units==='mi';$('hTrip').textContent=fmt(mi?trip.km*K:trip.km,1);$('hTripU').textContent=(mi?'mi':'km')+' trip';$('hTime').textContent=hms(trip.s);
@@ -580,7 +640,7 @@ const t=performance.now(),dt=(t-was)/1000;was=t;
 const r=val('rpm')??0;shown=calm.matches?r:shown+(r-shown)*(1-Math.exp(-dt*11));
 const v=val('speed');if(v==null){vS=null;gS=0}else if(vS==null)vS=v/3.6;else if(dt>0){const p=vS;vS+=(v/3.6-vS)*Math.min(1,dt*2);gS+=((vS-p)/dt/9.81-gS)*Math.min(1,dt*4)}
 if(gar)gar.draw(dt,intro,calm.matches);
-if(view==='drive'){moveDial(sweep(shown,t),dt);if($('drive').classList.contains('three')&&!intro)scene.draw({speed:v??0,limit:set.limit,still:calm.matches},dt)}
+if(view==='drive'){moveDial(sweep(shown,t),dt);if($('drive').classList.contains('three')&&!intro&&!drawMap(v,dt))scene.draw({speed:v??0,limit:set.limit,still:calm.matches},dt)}
 requestAnimationFrame(frame)})();
 const ro=new ResizeObserver(()=>{look();slow()});ro.observe($('main'));
 

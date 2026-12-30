@@ -58,7 +58,7 @@
     flat(26, { map: tex(512, (c, s) => { const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, '#151028d8'); g.addColorStop(0.22, '#0e0a1ee6'); g.addColorStop(0.8, '#07060dff'); g.addColorStop(1, '#07060d00'); c.fillStyle = g; c.fillRect(0, 0, s, s); }) }, 0, 1);
     const rings = flat(4.6, { map: tex(1024, (c, s) => { const h = s / 2; c.translate(h, h); const ring = (r, w, col, a = 0, b = 7) => { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.arc(0, 0, r * h, a, b); c.stroke(); };
       c.shadowBlur = 22; c.shadowColor = P.cy; ring(0.8, 5, P.cy); c.shadowColor = P.hot; ring(0.95, 7, P.hot, 0.3, 1.5); ring(0.95, 7, P.hot, 3.44, 4.64); c.shadowBlur = 0; for (let i = 0; i < 120; i++) { const a = i * Math.PI / 60; ring(0.87, i % 10 ? 12 : 26, i % 10 ? P.cy + '66' : P.acc, a - 0.004, a + 0.004); } }) }, 0.004, 2);
-    const shade = flat(1, { map: tex(128, (c, s) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#000e'); g.addColorStop(0.55, '#000a'); g.addColorStop(1, '#0000'); c.fillStyle = g; c.fillRect(0, 0, s, s); }) }, 0.008, 3); shade.scale.set(1.35, 2.7, 1);
+    const shade = flat(1, { map: tex(128, (c, s) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#000e'); g.addColorStop(0.55, '#000a'); g.addColorStop(1, '#0000'); c.fillStyle = g; c.fillRect(0, 0, s, s); }) }, 0.008, 3); shade.scale.set(1.35, 2.7, 1); const ground = shade;
     const beam = flat(3, { color: lin(P.cy), blending: T.AdditiveBlending, opacity: 0, side: T.DoubleSide, map: tex(256, (c, s) => { c.strokeStyle = '#fff'; c.lineWidth = 2; for (let i = 0; i <= 256; i += 16) { c.globalAlpha = 0.22; c.strokeRect(i, -2, 0.1, s + 4); c.strokeRect(-2, i, s + 4, 0.1); } const g = c.createRadialGradient(128, 128, 20, 128, 128, 128); g.addColorStop(0, '#0000'); g.addColorStop(1, '#000'); c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out'; c.fillStyle = g; c.fillRect(0, 0, s, s); }) }, 0, 20);
     // Back wall of light tubes.
     for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, m = new T.Mesh(new T.BoxGeometry(0.07, 5, 0.07), new T.MeshBasicMaterial({ color: lin(i % 6 === 0 ? P.hot : i % 6 === 3 ? P.cy : 0x35245f) })); for (const k of [1, -1]) { const q = m.clone(); at(q, Math.sin(a) * 13, k * 2.9, Math.cos(a) * 13); room.add(q); } }
@@ -75,13 +75,18 @@
         scan = 0;
       },
       resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (w && h) { gl.setSize(w, h, false); cam.aspect = w / h; } },
-      draw(dt, mode, still) {
+      draw(dt, mode, still, lean = 0) {
         if (!alive) return; dt = Math.min(dt, 0.1); time += dt;
         scan = still ? 1 : Math.min(1, scan + dt / 1.3); const y = scan < 1 ? high * (1 - (1 - scan) ** 2) : 9;
         solid.constant = y; holo.constant = -y; solidG.constant = y; beam.position.y = y; beam.material.opacity = scan < 1 ? 0.9 : 0;
         if (!drag) { spin += ((still ? 0 : 0.28) - spin) * Math.min(1, dt * 2); turn += spin * dt; }
         rings.rotation.z = still ? 0 : time * 0.08;
         // Narrow screens stand further back; the opening screen sits lower and closer.
+        // On the map: seen from behind and above at the map's own tilt, leaning into bends.
+        if (mode === 'road') {
+          for (const m of room.children) m.visible = m === ground; sc.fog = null;
+          const e = 24 * Math.PI / 180, r = 9.4; cam.fov = 30; cam.position.set(Math.sin(lean) * r * Math.cos(e), 0.6 + r * Math.sin(e), Math.cos(lean) * r * Math.cos(e)); cam.lookAt(0, 0.6, 0); cam.updateProjectionMatrix(); gl.render(sc, cam); return;
+        }
         const intro = mode === 'start', a = 2.55 + turn, d = (intro ? 8.2 : 9.6) * Math.max(1, 1.45 / cam.aspect), e = intro ? 0.9 : 1.9;
         cam.position.set(Math.sin(a) * d, e, Math.cos(a) * d); cam.lookAt(0, intro ? 0.75 : 0.3, 0); cam.updateProjectionMatrix(); gl.render(sc, cam);
       },
@@ -93,6 +98,7 @@
       },
       stop() { alive = false; env.dispose(); gl.dispose(); gl.forceContextLoss(); canvas.remove(); }
     };
+    if (canvas.dataset.still) return api;
     canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, turn }; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointermove', e => { if (drag) { turn = drag.turn - (e.clientX - drag.x) / 140; spin = 0; } });
     for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { drag = null; });
