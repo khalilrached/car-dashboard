@@ -578,8 +578,11 @@ if(map){map.resize();return}
 if(mapAsked||!navigator.onLine)return;mapAsked=true;
 js('maplibre-gl.js').then(()=>js('map.js')).then(()=>{
 place=Place();if(set.gps==='on'||state==='live')place.start();
-map=MapView($('map'),palette(),{ready(){},free(f){$('drive').classList.toggle('free',f);$('mBack').hidden=!f},drop:()=>innerWidth>820&&innerWidth>innerHeight?.16:.34,fail(e){console.warn('Map:',e&&e.message)}})})
-.catch(e=>{if(map){map.stop();map=null}if(window.maplibregl)mapDead=true;mapAsked=false;console.warn('Map:',e&&e.message)})}
+map=MapView($('map'),palette(),{ready(){},free(f){$('drive').classList.toggle('free',f);$('mBack').hidden=!f},drop:()=>innerWidth>820&&innerWidth>innerHeight?.16:.34,fail(e){console.warn('Map:',e&&e.message);retryMap()}})})
+.catch(e=>{if(map){map.stop();map=null}if(window.MapView)mapDead=true;else retryMap();console.warn('Map:',e&&e.message)})}
+// A first load that failed (tunnel, weak signal) is tried again until it works.
+let mapTry=0;
+function retryMap(){if(mapTry)return;mapTry=setTimeout(()=>{mapTry=0;if(map&&map.loaded())return;if(map){map.stop();map=null}if(place)place.stop();place=null;mapAsked=false;needMap()},6000)}
 addEventListener('online',needMap);
 function drawMap(v,dt){
 if(!place||!map||set.look!=='map'||mapDead)return false;
