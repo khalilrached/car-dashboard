@@ -1,8 +1,9 @@
-/* 3D drive view: an angular car in a rainy neon city, inside a holographic rev counter.
-   Scene3D(canvas, palette) -> {draw(state, dt), resize()}; throws without WebGL. */
+/* 3D drive view: a detailed car in a rainy neon city that reacts to speed.
+   Three passes: city (motion-blurred with speed), rev counter hologram, then the car, always sharp.
+   Scene3D(canvas, palette) -> {draw(state, dt), resize(), paint(hex)}; throws without WebGL 2. */
 (function () {
   'use strict';
-  const T = window.THREE, ARC = 41 * Math.PI / 180, R = 15, CZ = 2, BASE = 0.55, BARS = 74, HAZE = 0x2b0b45;
+  const T = window.THREE, ARC = 41 * Math.PI / 180, R = 15, CZ = 2, BASE = 0.55, BARS = 74, HAZE = 0x2b0b45, WHEEL = 0.38;
   const lin = c => new T.Color(c).convertSRGBToLinear();
   const box = (w, h, d) => new T.BoxGeometry(w, h, d);
   const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
@@ -20,80 +21,42 @@
   });
   const lit = (map, opacity = 1) => new T.MeshBasicMaterial({ map, opacity, transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending, side: T.DoubleSide });
 
-  // Faceted body: each station is z plus a half outline from sill to roofline, mirrored.
-  function facets(stations) {
-    const rings = stations.map(([z, ...h]) => [...h.map(([x, y]) => [x, y, z]), ...h.slice().reverse().map(([x, y]) => [-x, y, z])]);
-    const v = [], tri = (a, b, c) => v.push(...a, ...b, ...c), n = rings[0].length;
-    for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < n; i++) {
-      const a = rings[r][i], b = rings[r][(i + 1) % n], c = rings[r + 1][i], d = rings[r + 1][(i + 1) % n];
-      tri(a, c, b); tri(b, c, d);
-    }
-    const first = rings[0], last = rings[rings.length - 1];
-    for (let i = 1; i < n - 1; i++) { tri(first[0], first[i], first[i + 1]); tri(last[0], last[i + 1], last[i]); }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g;
-  }
 
-  function makeCar(P) {
-    const car = new T.Group(), body = new T.Group(); car.add(body);
-    const std = o => new T.MeshStandardMaterial({ side: T.DoubleSide, transparent: true, ...o });
-    const neon = c => new T.MeshBasicMaterial({ color: lin(c), fog: false, transparent: true });
-    const paint = std({ color: lin(0x3a3650), metalness: 0.75, roughness: 0.32 }), glass = std({ color: 0x030308, metalness: 0.8, roughness: 0.1 });
-    const dark = std({ color: 0x050508, metalness: 0.2, roughness: 0.7 }), rim = std({ color: 0x55506a, metalness: 0.9, roughness: 0.3 });
-    const yellow = neon(P.acc), cyan = neon(P.cy), lamp = neon(P.hot);
-    const add = (g, m, x = 0, y = 0, z = 0, p = body) => { const o = at(new T.Mesh(g, m), x, y, z); p.add(o); return o; };
-
-    add(facets([
-      [2.2, [0.6, 0.36], [0.84, 0.44], [0.93, 0.66], [0.9, 0.86], [0.7, 0.92]],
-      [1.95, [0.68, 0.22], [0.96, 0.32], [1.02, 0.62], [0.97, 0.93], [0.74, 1.0]],
-      [1.0, [0.7, 0.18], [0.98, 0.28], [1.0, 0.58], [0.95, 0.88], [0.76, 0.94]],
-      [-0.1, [0.7, 0.18], [0.9, 0.26], [0.9, 0.52], [0.9, 0.8], [0.76, 0.86]],
-      [-1.3, [0.7, 0.18], [0.97, 0.28], [0.99, 0.52], [0.95, 0.74], [0.58, 0.77]],
-      [-2.3, [0.5, 0.24], [0.84, 0.28], [0.86, 0.38], [0.7, 0.46], [0.4, 0.48]]]), paint);
-    add(facets([[1.9, [0.64, 0.95], [0.5, 0.99]], [0.75, [0.77, 0.88], [0.54, 1.3]], [-0.15, [0.77, 0.84], [0.54, 1.29]], [-1.4, [0.6, 0.72], [0.46, 0.75]]]), glass);
-    add(facets([[1.0, [0.42, 1.22], [0.4, 1.25]], [0.72, [0.5, 1.3], [0.46, 1.335]], [-0.12, [0.5, 1.29], [0.46, 1.325]], [-0.3, [0.42, 1.24], [0.4, 1.26]]]), paint);
-    for (const y of [0, 1, 2, 3]) add(box(1.05 - y * 0.1, 0.02, 0.1), dark, 0, 1.03 + y * 0.068, 1.66 - y * 0.2);      // rear louvres
-
-    // spoiler, diffuser, tail lights
-    add(box(1.86, 0.035, 0.3), paint, 0, 1.17, 2.08); add(box(1.86, 0.018, 0.02), yellow, 0, 1.17, 2.24);
-    for (const s of [-1, 1]) {
-      add(box(0.04, 0.2, 0.2), dark, s * 0.62, 1.07, 2.04);
-      add(box(0.03, 0.22, 0.36), paint, s * 0.93, 1.17, 2.06);
-      add(box(0.3, 0.045, 0.04), lamp, s * 0.7, 0.8, 2.2); add(box(0.045, 0.17, 0.04), lamp, s * 0.84, 0.72, 2.18);
-      add(box(0.012, 0.03, 2.2), cyan, s * 0.955, 0.24, 0);                                                         // sill light
-      add(box(0.02, 0.09, 0.5), yellow, s * 0.985, 0.62, 0.95);
-      add(box(0.16, 0.05, 0.12), paint, s * 0.98, 0.95, -0.62);
-      add(box(0.3, 0.03, 0.05), cyan, s * 0.6, 0.45, -2.27);
-      for (const k of [0.16, 0.36]) add(box(0.025, 0.2, 0.34), dark, s * k, 0.32, 2.12);
-      const e = add(new T.CylinderGeometry(0.07, 0.07, 0.06, 6), rim, s * 0.56, 0.42, 2.22); e.rotation.x = Math.PI / 2;
-    }
-    add(box(1.12, 0.022, 0.04), lamp, 0, 0.8, 2.2);
-    add(box(1.3, 0.14, 0.05), dark, 0, 0.4, 2.17); add(box(0.4, 0.1, 0.02), dark, 0, 0.62, 2.22); add(box(0.24, 0.02, 0.02), cyan, 0, 0.62, 2.235);
-
-    const wheels = [];
-    for (const x of [-1, 1]) for (const z of [-1.4, 1.38]) {
-      const a = add(new T.CylinderGeometry(0.4, 0.4, 0.2, 10), dark, x * 0.9, 0.4, z); a.rotation.z = Math.PI / 2;
-      const w = at(new T.Group(), x * 0.89, 0.35, z); car.add(w); wheels.push(w);
-      add(new T.CylinderGeometry(0.35, 0.35, 0.28, 28).rotateZ(Math.PI / 2), dark, 0, 0, 0, w);
-      add(new T.TorusGeometry(0.245, 0.012, 6, 30).rotateY(Math.PI / 2), cyan, x * 0.142, 0, 0, w);
-      for (let k = 0; k < 3; k++) add(box(0.02, 0.46, 0.08), rim, x * 0.14, 0, 0, w).rotation.x = k * Math.PI / 3;
-    }
-    return { car, body, wheels, lamp };
-  }
+  // City lights mirrored in paint and glass: each reflected ray is traced to a row of lamps overhead
+  // and to lit signs on both sides, all moving with the road.
+  const FLOW = `
+    uniform float uFar; uniform float uTint; uniform vec3 uA; uniform vec3 uB; uniform vec3 uC;
+    vec3 cityLight(vec3 p, vec3 r) {
+      vec3 c = vec3(0.);
+      if (r.y > .04) {
+        float t = (7. - p.y) / r.y; vec3 h = p + r * t; float z = abs(mod(h.z - uFar, 13.) - 6.5);
+        c += vec3(1., .93, 1.) * 1.5 * smoothstep(1.5, .15, z) * smoothstep(3.6, 2., abs(h.x)) * exp(-t * .045);
+      }
+      if (abs(r.x) > .03) {
+        float s = sign(r.x), t = (8.4 * s - p.x) / r.x; vec3 h = p + r * t; float u = (h.z - uFar) / 5.5, k = floor(u), f = u - k;
+        float n = fract(sin(k * 12.9898 + s * 4.1) * 43758.5453), m = fract(n * 7.31);
+        vec3 col = n < .36 ? uA : n < .74 ? uB : uC;
+        c += col * step(.25, m) * smoothstep(0., .07, f) * smoothstep(.62, .5, f) * smoothstep(.6, 1.6, h.y) * smoothstep(6.5, 4.6, h.y) * exp(-t * .05) * 1.3;
+      }
+      return c;
+    }`;
 
   window.Scene3D = function (canvas, P) {
-    const gl = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
-    gl.outputEncoding = T.sRGBEncoding;
-    let ratio = Math.min(devicePixelRatio || 1, 1.75);
-    const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, 0.1, 300);
-    scene.fog = new T.Fog(lin(HAZE), 14, 105);
+    const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    if (!gl.capabilities.isWebGL2) throw new Error('WebGL 2 is needed');
+    gl.outputEncoding = T.sRGBEncoding; gl.autoClear = false; gl.setClearColor(new T.Color(P.bg), 1);
+    let ratio = Math.min(devicePixelRatio || 1, 1.5);
+    const city0 = new T.Scene(), holo = new T.Scene(), stage = new T.Scene(), blit = new T.Scene();
+    const cam = new T.PerspectiveCamera(40, 1, 0.1, 300), fixed = new T.PerspectiveCamera(40, 1, 0.1, 100);
+    city0.fog = new T.Fog(lin(HAZE), 14, 105);
     const ink = lin(P.ink), acc = lin(P.acc), cy = lin(P.cy), hot = lin(P.hot), off = lin(P.off), hotOff = hot.clone().lerp(lin(P.bg), 0.78);
-    const put = (o, order) => { o.renderOrder = order; o.frustumCulled = false; scene.add(o); return o; };
+    const add = (sc, o, order = 0) => { o.renderOrder = order; o.frustumCulled = false; sc.add(o); return o; }, put = (o, order) => add(city0, o, order);
 
-    // Coloured light boxes, rendered once, give the paint its neon reflections.
+    // Soft light boxes, rendered once, for the still part of the reflections.
     const studio = new T.Scene(), glow = (x, y, z, w, h, d, c, i) => studio.add(at(new T.Mesh(box(w, h, d), new T.MeshBasicMaterial({ color: lin(c).multiplyScalar(i) })), x, y, z));
-    studio.background = lin(0x120a22);
-    glow(0, 9, 2, 5, 0.2, 12, 0xb9a6ff, 3); glow(-9, 3, 4, 0.2, 3, 10, P.hot, 6); glow(9, 3, 4, 0.2, 3, 10, P.cy, 5); glow(0, 4, 12, 10, 1, 0.2, 0xd6c8ff, 2.4); glow(0, -4, 0, 30, 0.2, 30, 0x05030a, 1);
-    const pm = new T.PMREMGenerator(gl); scene.environment = pm.fromScene(studio, 0.02).texture; pm.dispose();
+    studio.background = lin(0x0c0816);
+    glow(0, 9, -3, 1.6, 0.2, 9, 0xd8d0ff, 5); glow(-10, 2.2, 1, 0.2, 0.7, 14, P.hot, 5); glow(10, 2.2, 1, 0.2, 0.7, 14, P.cy, 5); glow(0, 5.5, 11, 7, 0.35, 0.2, 0xe8e2ff, 5); glow(0, -4, 0, 30, 0.2, 30, 0x030206, 1);
+    const pm = new T.PMREMGenerator(gl); stage.environment = city0.environment = pm.fromScene(studio, 0.01).texture; pm.dispose();
 
     /* sky and distant skyline */
     const sky = tex(2048, 512, (c, w, h) => {
@@ -125,7 +88,7 @@
     });
     const words = ['RAMEN', 'HOTEL', '24H', 'ARCADE', 'TAXI', 'NOODLES', 'SYNTH BAR', 'GARAGE'], signs = [];
     const drawSigns = () => {
-      signs.splice(0).forEach(s => s.pair.forEach(m => scene.remove(m)));
+      signs.splice(0).forEach(s => s.pair.forEach(m => city0.remove(m)));
       words.forEach((word, i) => {
         const col = [P.hot, P.cy, P.acc][i % 3], tall = i % 2 === 0;
         const map = tex(tall ? 128 : 512, tall ? 512 : 128, (c, w, h) => {
@@ -146,8 +109,7 @@
     const flat = (w, l, m, y, z, order) => { const o = new T.Mesh(new T.PlaneGeometry(w, l), m); o.rotation.x = -Math.PI / 2; return at(put(o, order), 0, y, z); };
     flat(300, 300, new T.MeshBasicMaterial({ color: lin(0x07050f), transparent: true, opacity: 0.84, depthWrite: false }), -0.03, 0, 1);
     const lanes = tex(512, 512, c => {
-      for (const [x, col] of [[10, P.cy], [494, P.cy]]) { c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 22; c.fillRect(x, -20, 8, 552); }
-      c.shadowBlur = 0; c.fillStyle = P.acc; for (const x of [167, 338]) c.fillRect(x, 0, 6, 190);
+      c.fillStyle = P.acc; for (const x of [167, 338]) c.fillRect(x, 0, 6, 190);
       c.fillStyle = P.cy + '30'; for (const y of [0, 256]) c.fillRect(18, y, 476, 2);
     });
     lanes.wrapT = T.RepeatWrapping; lanes.repeat.set(1, 14); lanes.anisotropy = gl.capabilities.getMaxAnisotropy();
@@ -155,30 +117,97 @@
     const lg = new T.PlaneGeometry(11.4, 140, 1, 140), alpha = [];                 // markings fade before they reach the readouts
     for (let i = 0; i < lg.attributes.position.count; i++) alpha.push(1, 1, 1, Math.max(0, Math.min(1, (62.5 + lg.attributes.position.getY(i)) / 5)));
     lg.setAttribute('color', new T.Float32BufferAttribute(alpha, 4)); lane.geometry = lg;
-    flat(4.6, 7.4, lit(halo(P.cy), 0.75), 0.004, 0, 3); const redPool = flat(3.4, 3, lit(halo(P.hot), 0.6), 0.006, 3, 3);
+    // Road edge lights: cyan, turning pink as you reach the speed warning.
+    const edge = new T.MeshBasicMaterial({ color: cy.clone() }), soft = tex(64, 4, c => { const g = c.createLinearGradient(0, 0, 64, 0); g.addColorStop(0, '#fff0'); g.addColorStop(0.5, '#ffff'); g.addColorStop(1, '#fff0'); c.fillStyle = g; c.fillRect(0, 0, 64, 4); });
+    const edgeGlow = lit(soft, 0.5); edgeGlow.color = edge.color;
+    for (const x of [-5.5, 5.5]) { flat(0.1, 140, edge, 0, -62, 2).position.x = x; flat(2.2, 140, edgeGlow, 0.001, -62, 2).position.x = x; }
+    const under = flat(4.4, 6.6, lit(halo(P.cy), 0.6), 0.004, -0.2, 3), redPool = flat(3.6, 3.2, lit(halo(P.hot), 0.6), 0.006, 3.1, 3);
+    flat(2.7, 5.2, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, map: tex(128, 128, c => { const g = c.createRadialGradient(64, 64, 20, 64, 64, 64); g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }) }), 0.008, -0.2, 4);
 
-    /* rev counter hologram: always in front of the city, always behind the car */
+    /* rain and light streaks: both stretch along the direction of travel */
+    const lines = (n, color, opacity, make) => {
+      const g = new T.BufferGeometry(), a = new T.Float32BufferAttribute(new Float32Array(n * 6), 3); a.usage = T.DynamicDrawUsage; g.setAttribute('position', a);
+      const o = put(new T.LineSegments(g, new T.LineBasicMaterial({ color: lin(color), transparent: true, opacity, fog: false, depthWrite: false })), 12);
+      return { o, a, p: Array.from({ length: n }, make) };
+    };
+    const rain = lines(300, 0xa9c9ff, 0.34, () => [rnd() * 20 - 10, rnd() * 8, rnd() * 26 - 20]);
+    const dash = [P.cy, P.hot, 0xffffff].map(c => lines(34, c, 0, () => { const s = rnd() < 0.5 ? -1 : 1; return [s * (3.4 + rnd() * 4), 0.15 + rnd() * 5, rnd() * 90 - 80]; }));
+
+    /* rev counter hologram, seen by a camera of its own so it never moves */
     const bg = box(1, 1, 1), col = []; for (const f of [0.5, 0.5, 1, 0.35, 1, 0.5]) for (let i = 0; i < 4; i++) col.push(f, f, f);
     bg.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-    const barMat = new T.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true });
-    const bars = put(new T.InstancedMesh(bg, barMat, BARS), 5), barsLow = put(new T.InstancedMesh(bg, barMat, BARS), 0);
-    bars.onBeforeRender = r => { r.state.buffers.depth.setMask(true); r.clearDepth(); };   // a masked depth buffer ignores clears
-    const c1 = new T.Color(), c2 = new T.Color(); for (let i = 0; i < BARS; i++) bars.setColorAt(i, c1);
-    barsLow.instanceMatrix = bars.instanceMatrix; barsLow.instanceColor = bars.instanceColor; barsLow.scale.y = -1;
-    const hand = put(new T.Mesh(box(0.1, 1, 0.5), new T.MeshBasicMaterial({ fog: false, transparent: true, color: ink })), 6);
-    const flare = put(new T.Mesh(new T.PlaneGeometry(2.6, 6), lit(halo(P.acc), 0.55)), 6);
-    const digits = new T.Group(); scene.add(digits);
+    const bars = add(holo, new T.InstancedMesh(bg, new T.MeshBasicMaterial({ vertexColors: true }), BARS)), c1 = new T.Color(), c2 = new T.Color();
+    const hand = add(holo, new T.Mesh(box(0.1, 1, 0.5), new T.MeshBasicMaterial({ color: ink })), 1);
+    const flare = add(holo, new T.Mesh(new T.PlaneGeometry(2.6, 6), lit(halo(P.acc), 0.55)), 2);
+    const digits = new T.Group(); holo.add(digits);
 
-    const C = makeCar(P), ghost = C.car.clone(); ghost.scale.y = -1; scene.add(C.car, ghost);
-    C.car.traverse(o => { o.renderOrder = 10; }); ghost.traverse(o => { o.renderOrder = 0; });
-    const tail = [-0.72, 0, 0.72].map(x => { const m = new T.Mesh(new T.PlaneGeometry(x ? 1.5 : 2.6, x ? 1.1 : 0.7), lit(halo(P.hot), 0.6)); m.renderOrder = 11; C.body.add(at(m, x, 0.8, 2.3)); return m; });
+    /* car */
+    const flow = { uFar: { value: 0 }, uA: { value: hot }, uB: { value: cy }, uC: { value: acc } };
+    const shiny = (o, tint) => {
+      const m = new T.MeshPhysicalMaterial({ side: T.DoubleSide, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.34, ...o });
+      m.onBeforeCompile = s => {
+        Object.assign(s.uniforms, flow, { uTint: { value: tint } });
+        s.fragmentShader = s.fragmentShader.replace('void main() {', FLOW + '\nvoid main() {').replace('#include <tonemapping_fragment>', `
+          { vec3 wp = cameraPosition + inverseTransformDirection(-vViewPosition, viewMatrix) * length(vViewPosition);
+            vec3 wn = inverseTransformDirection(normal, viewMatrix), wv = normalize(wp - cameraPosition), wr = reflect(wv, wn);
+            float fr = .07 + .93 * pow(1. - clamp(dot(-wv, wn), 0., 1.), 4.);
+            gl_FragColor.rgb += cityLight(wp, wr) * (vec3(fr) + diffuse * uTint); }
+          #include <tonemapping_fragment>`);
+      };
+      m.customProgramCacheKey = () => 'flow'; return m;
+    };
+    const std = (color, metalness, roughness) => new T.MeshStandardMaterial({ color: lin(color), metalness, roughness, side: T.DoubleSide });
+    const mats = {
+      paint: shiny({ metalness: 0.55, roughness: 0.42 }, 0.5), trim: shiny({ color: lin(0x0b0b10), metalness: 0.4, roughness: 0.4 }, 0.2), glass: shiny({ color: lin(0x040408), metalness: 0, roughness: 0.04, envMapIntensity: 0.3 }, 0),
+      black: std(0x0a0a0e, 0.2, 0.55), chrome: std(0xc8ccd6, 1, 0.16), rim: std(0x1b1b22, 0.85, 0.32), disc: std(0x8a8d96, 1, 0.42), caliper: std(P.acc, 0.1, 0.4), tire: std(0x0b0b0d, 0, 0.85),
+      brake: new T.MeshBasicMaterial({ color: hot.clone(), side: T.DoubleSide }), signal: new T.MeshBasicMaterial({ color: lin(0x5a2a00), side: T.DoubleSide }), head: new T.MeshBasicMaterial({ color: lin(0xdff4ff), side: T.DoubleSide })
+    };
+    const ghostMat = {}; for (const k in mats) ghostMat[k] = /brake|head|signal/.test(k) ? mats[k] : new T.MeshStandardMaterial({ color: mats[k].color, metalness: mats[k].metalness, roughness: 0.5, side: T.DoubleSide, fog: false });
+    const car = new T.Group(), body = new T.Group(), wheels = [], ghost = new T.Group(); car.add(body); stage.add(car); city0.add(ghost); ghost.scale.y = -1;
+    const spinTex = tex(128, 128, c => { const g = c.createRadialGradient(64, 64, 6, 64, 64, 63); g.addColorStop(0, '#15151b'); g.addColorStop(0.5, '#33333d'); g.addColorStop(0.8, '#101015'); g.addColorStop(0.93, '#5a5a66'); g.addColorStop(1, '#0000'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
+    const spinMat = new T.MeshBasicMaterial({ map: spinTex, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
+    fetch('car.bin').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(buf => {
+      const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), o0 = 4 + n, hubs = {};
+      for (const p of head.parts) {
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.BufferAttribute(new Int16Array(buf, o0 + p.pos, p.verts * 4), 4, true));
+        g.setAttribute('normal', new T.BufferAttribute(new Int8Array(buf, o0 + p.nor, p.verts * 4), 4, true));
+        g.setIndex(new T.BufferAttribute(new (p.big ? Uint32Array : Uint16Array)(buf, o0 + p.idx, p.count), 1));
+        const m = new T.Mesh(g, mats[p.mat]); m.scale.setScalar(head.scale); m.frustumCulled = false;
+        if (p.spin === 'body') body.add(m);
+        else {
+          if (!hubs[p.spin]) {
+            const hub = hubs[p.spin] = at(new T.Group(), ...p.pivot), axle = new T.Group(); hub.add(axle); hub.axle = axle; wheels.push(axle); car.add(hub);
+            const d = new T.Mesh(new T.CircleGeometry(0.31, 40), spinMat); d.rotation.y = Math.PI / 2; d.position.x = Math.sign(p.pivot[0]) * 0.142; hub.add(d);
+          }
+          hubs[p.spin].axle.add(m);
+        }
+        const q = new T.Mesh(g, ghostMat[p.mat]); q.scale.setScalar(head.scale); q.position.set(...p.pivot); q.frustumCulled = false; ghost.add(q);
+      }
+    }).catch(() => canvas.dispatchEvent(new Event('scenelost')));
+    const tail = [[-0.55, 1.3], [0, 2.4], [0.55, 1.3]].map(([x, w]) => { const m = new T.Mesh(new T.PlaneGeometry(w, x ? 0.7 : 0.45), lit(halo(P.hot), 0.6)); m.renderOrder = 11; body.add(at(m, x, 0.99, 2.02)); return m; });
 
-    const drops = []; for (let i = 0; i < 260; i++) { const x = rnd() * 18 - 9, y = rnd() * 8, z = rnd() * 20 - 15; for (const k of [0, 8]) drops.push(x, y + k, z, x, y + k + 0.34, z - 0.1); }
-    const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.Float32BufferAttribute(drops, 3));
-    const rain = put(new T.LineSegments(rg, new T.LineBasicMaterial({ color: lin(0xa9c9ff), transparent: true, opacity: 0.3, fog: false, depthWrite: false })), 12);
+    stage.add(at(new T.DirectionalLight(0xfff4ea, 0.45), -3, 7, 5));
+    // Street lights passing over the car.
+    const lamps = [P.hot, P.cy, 0xffffff, P.acc].map((c, i) => { const l = new T.PointLight(lin(c), 0.9, 13, 1.8); l.slot = i * 11; l.side = i % 2 ? 1 : -1; stage.add(l); return l; });
 
-    const o = new T.Object3D();
-    let max = 0, red = 0, far = 0, spd = 0, pitch = 0, yaw = 0, time = 0, tall = 1, drag = null, slow = 0, seen = 0, lost = false;
+    /* city image -> screen: radial motion blur towards the vanishing point, plus bloom */
+    let rt = null;
+    const post = new T.ShaderMaterial({
+      depthTest: false, depthWrite: false, uniforms: { t: { value: null }, c: { value: new T.Vector2(0.5, 0.6) }, k: { value: 0 } },
+      vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: `varying vec2 v; uniform sampler2D t; uniform vec2 c; uniform float k;
+        void main() {
+          float j = fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))); vec3 s = vec3(0.);
+          for (int i = 0; i < 14; i++) s += texture2D(t, c + (v - c) * (1. - k * (float(i) + j * .4) / 14.)).rgb;
+          vec3 g = texture2D(t, v, 3.5).rgb * .5 + texture2D(t, v, 5.).rgb * .6;
+          gl_FragColor = vec4(s / 14. + max(g - .1, 0.) * .75, 1.);
+        }`
+    });
+    add(blit, new T.Mesh(new T.PlaneGeometry(2, 2), post));
+
+    const o = new T.Object3D(), vp = new T.Vector3();
+    let max = 0, red = 0, far = 0, spd = 0, pitch = 0, yaw = 0, time = 0, idle = 0, tall = 1, wide = 40, zoom = 0, drag = null, slow = 0, seen = 0, lost = false;
     const angle = f => (f * 2 - 1) * ARC, rise = f => (0.6 + 2.35 * f ** 1.7) * tall;
     const place = (ob, f, r, y) => { const a = angle(f); ob.position.set(Math.sin(a) * r, y, CZ - Math.cos(a) * r); ob.rotation.set(0, -a, 0); };
     function dial() {
@@ -193,28 +222,45 @@
       }
     }
 
+    const loop = (z, len, near) => near - (((z - far) % len) + len) % len;
+
     const api = {
+      paint(hex) { mats.paint.color.copy(lin(hex)); ghostMat.paint.color.copy(mats.paint.color); },
       resize() {
         const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
         gl.setPixelRatio(ratio); gl.setSize(w, h, false);
-        cam.aspect = w / h; tall = Math.min(1, (1.9 / cam.aspect) ** 1.6); max = 0;
-        cam.fov = Math.min(62, 2 * Math.atan(0.675 / cam.aspect) * 180 / Math.PI); cam.updateProjectionMatrix();
+        if (rt) rt.dispose();
+        rt = new T.WebGLMultisampleRenderTarget(Math.round(w * ratio), Math.round(h * ratio), { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, encoding: T.sRGBEncoding });
+        post.uniforms.t.value = rt.texture;
+        cam.aspect = fixed.aspect = w / h; tall = Math.min(1, (1.9 / cam.aspect) ** 1.6); max = 0;
+        fixed.fov = wide = Math.min(62, 2 * Math.atan(0.675 / cam.aspect) * 180 / Math.PI); fixed.position.set(0, 1.95, 6.4); fixed.lookAt(0, 0.87, 0); fixed.updateProjectionMatrix();
       },
       draw(s, dt) {
-        if (lost) return;
+        if (lost || !rt) return;
         dt = Math.min(dt, 0.1); if (!s.still) time += dt;
         if (s.max !== max || s.red !== red) { max = s.max; red = s.red; dial(); }
         const before = spd; spd += (s.speed / 3.6 - spd) * Math.min(1, dt * 2.5);
-        const acc1 = dt ? (spd - before) / dt : 0; pitch += (Math.max(-6, Math.min(4, acc1)) - pitch) * Math.min(1, dt * 4);
+        const g = dt ? (spd - before) / dt : 0; pitch += (Math.max(-6, Math.min(4, g)) - pitch) * Math.min(1, dt * 4);
         if (!s.still) far += spd * dt;
+        const k = s.still ? 0 : Math.min(1, spd / 42);                  // 0 parked, 1 at about 150 km/h
+
         lanes.offset.y = far / 10 % 1;
-        for (const { m, slots } of city) { slots.forEach((q, i) => { o.position.set(q.x, 0, 16 - ((q.z - far) % LOOP + LOOP) % LOOP); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; }
-        for (const q of signs) for (const m of q.pair) m.position.z = 10 - ((q.z - far) % LOOP + LOOP) % LOOP;
-        rain.visible = !s.still; rain.position.y = -(time * 13 % 8);
-        for (const w of C.wheels) w.rotation.x = -far / 0.35 % (Math.PI * 2);
-        C.body.rotation.x = -pitch * 0.006;
-        const brake = pitch < -0.9; C.lamp.color.copy(hot).multiplyScalar(brake ? 1.6 : 0.8);
-        for (const m of tail) m.material.opacity = brake ? 1 : 0.5; redPool.material.opacity = brake ? 0.95 : 0.45;
+        for (const { m, slots } of city) { slots.forEach((q, i) => { o.position.set(q.x, 0, loop(q.z, LOOP, 16)); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; }
+        for (const q of signs) for (const m of q.pair) m.position.z = loop(q.z, LOOP, 10);
+        const over = Math.max(0, Math.min(1, (s.speed / s.limit - 0.8) / 0.2)); edge.color.copy(cy).lerp(hot, over); edgeGlow.opacity = 0.35 + 0.45 * k;
+
+        rain.o.visible = !s.still;
+        rain.p.forEach((p, i) => { p[1] -= 12 * dt; p[2] += spd * dt * 0.8; if (p[1] < 0) p[1] += 8; if (p[2] > 6) p[2] -= 26; rain.a.setXYZ(i * 2, p[0], p[1], p[2]); rain.a.setXYZ(i * 2 + 1, p[0], p[1] + 0.3, p[2] - spd * 0.022); });
+        rain.a.needsUpdate = true;
+        for (const d of dash) { const v = Math.max(0, k - 0.35) / 0.65; d.o.visible = v > 0; d.o.material.opacity = v * 0.75; if (v > 0) { d.p.forEach((p, i) => { p[2] += spd * dt * 1.5; if (p[2] > 8) p[2] -= 90; d.a.setXYZ(i * 2, p[0], p[1], p[2]); d.a.setXYZ(i * 2 + 1, p[0], p[1], p[2] - spd * 0.13 * v); }); d.a.needsUpdate = true; } }
+
+        flow.uFar.value = far;
+        for (const l of lamps) { l.position.set(l.side * 4.2, 3.6, loop(l.slot, 44, 14)); }
+        for (const w of wheels) w.rotation.x = -far / WHEEL % (Math.PI * 2);
+        spinMat.opacity = s.still ? 0 : Math.max(0, Math.min(0.88, (spd - 5) / 12));
+        body.rotation.x = -pitch * 0.0065; body.position.y = -0.012 * k + (s.still ? 0 : Math.sin(far * 1.7) * 0.004 * k);
+        const brake = pitch < -0.9; mats.brake.color.setRGB(brake ? 1.6 : 0.95, brake ? 0.16 : 0.02, brake ? 0.14 : 0.03);
+        for (const m of tail) m.material.opacity = brake ? 0.85 : 0.15; redPool.material.opacity = brake ? 0.32 : 0.08; under.material.opacity = 0.35 + 0.45 * k;
 
         const f = Math.max(0, Math.min(1, s.rpm / max)), run = s.rpm > 0;
         for (let i = 0; i < BARS; i++) {
@@ -225,16 +271,27 @@
         bars.instanceColor.needsUpdate = true;
         const h = rise(f) + 0.3; place(hand, f, R - 0.15, BASE + h / 2 - 0.12); hand.scale.y = h; place(flare, f, R - 0.6, BASE + h / 2); flare.visible = run;
 
-        if (!drag) yaw += -yaw * Math.min(1, dt * 1.6);
-        cam.position.set(Math.sin(yaw) * 6.4, 1.95, Math.cos(yaw) * 6.4); cam.lookAt(0, 0.87, 0);
-        gl.render(scene, cam);
+        // Camera: closer, lower, wider and shakier with speed; circles the car while parked.
+        idle = spd < 0.4 && !s.still ? idle + dt : 0;
+        if (!drag) yaw += ((idle > 2.5 ? Math.sin((idle - 2.5) * 0.22) * 2.3 : 0) - yaw) * Math.min(1, dt * 1.4);
+        zoom += (k * 15 + Math.max(0, pitch) * 1.3 - zoom) * Math.min(1, dt * 2);
+        const d = 6.2 - 1.15 * k, sh = 0.014 * k * k;
+        cam.position.set(Math.sin(yaw) * d + Math.sin(time * 31) * sh, 1.85 - 0.3 * k + Math.sin(time * 43) * sh, Math.cos(yaw) * d); cam.lookAt(0, 0.8 - 0.06 * k, 0);
+        cam.fov = wide + zoom; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+        vp.set(0, 1.4, -200).project(cam); post.uniforms.c.value.set(vp.z < 1 ? vp.x / 2 + 0.5 : 0.5, vp.z < 1 ? vp.y / 2 + 0.5 : 0.6);
+        post.uniforms.k.value = 0.26 * k * k * Math.max(0, Math.cos(yaw)) ** 6;
+
+        gl.setRenderTarget(rt); gl.clear(); gl.render(city0, cam);
+        gl.setRenderTarget(null); gl.clear(); gl.render(blit, cam);
+        gl.clearDepth(); gl.render(holo, fixed);
+        gl.clearDepth(); gl.render(stage, cam);
 
         // Slower tablets get fewer pixels rather than fewer frames.
-        if (++seen > 40) { slow += ((dt > 0.03 ? 1 : 0) - slow) * 0.03; if (slow > 0.6 && ratio > 0.75) { ratio = Math.max(0.75, ratio * 0.75); slow = 0; seen = 0; api.resize(); } }
+        if (++seen > 40) { slow += ((dt > 0.03 ? 1 : 0) - slow) * 0.03; if (slow > 0.6 && ratio > 0.6) { ratio = Math.max(0.6, ratio * 0.75); slow = 0; seen = 0; api.resize(); } }
       }
     };
     canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, yaw }; canvas.setPointerCapture(e.pointerId); });
-    canvas.addEventListener('pointermove', e => { if (drag) yaw = Math.max(-2.6, Math.min(2.6, drag.yaw - (e.clientX - drag.x) / 160)); });
+    canvas.addEventListener('pointermove', e => { if (drag) yaw = Math.max(-3.1, Math.min(3.1, drag.yaw - (e.clientX - drag.x) / 160)); });
     for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { drag = null; });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; canvas.dispatchEvent(new Event('scenelost')); });
     return api;

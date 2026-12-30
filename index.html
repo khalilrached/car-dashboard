@@ -133,6 +133,7 @@ dl{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* neon HUD */
+a{color:var(--cy)}
 :focus-visible{outline-color:var(--cy)}
 .btn{border-radius:0;background:var(--acc);color:#0a0800;clip-path:var(--cut);font-weight:700;padding-inline:24px}
 .btn.alt{box-shadow:none;background:var(--off);color:var(--cy)}
@@ -223,6 +224,7 @@ section:not([hidden])>*{animation:glitch .28s steps(3) 1}
 <p class="err" id="cErr" role="alert"></p>
 <p class="foot">Not sure which you have? Try Bluetooth LE first. Pair a classic adapter in the tablet’s Bluetooth settings beforehand; the PIN is usually 1234 or 0000.</p>
 <details><summary>Adapter messages</summary><pre id="log">Nothing yet</pre></details>
+<p class="foot">3D car: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a> by Eric Chadwick, Darmstadt Graphics Group, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified and recoloured.</p>
 </div>
 <div><h2>Settings</h2><div id="form" style="display:grid;gap:10px"></div>
 <button class="btn alt" id="full">Full screen</button></div>
@@ -236,7 +238,7 @@ section:not([hidden])>*{animation:glitch .28s steps(3) 1}
 <script>{
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('cardash.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('cardash.'+k,JSON.stringify(v))}catch{}}};
-const set=Object.assign({look:'3d',units:'km',fuelType:'petrol',litres:1.6,redline:6000,maxRpm:7000,limit:120,hot:108},store.get('set',{}));
+const set=Object.assign({look:'3d',paint:'#8a0f1c',units:'km',fuelType:'petrol',litres:1.6,redline:6000,maxRpm:7000,limit:120,hot:108},store.get('set',{}));
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const K=0.621371;
 
@@ -383,7 +385,7 @@ addEventListener('pagehide',saveTrip);
 $('full').onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{$('full').textContent='Full screen is not available here'}};
 
 /* ---- settings ---- */
-const F=[['look','Drive screen',[['3d','3D'],['flat','Flat']]],['units','Units',[['km','Kilometres'],['mi','Miles']]],
+const F=[['look','Drive screen',[['3d','3D'],['flat','Flat']]],['paint','Car colour',[['#8a0f1c','Red'],['#3b4048','Graphite'],['#b9bec6','Silver'],['#0b3f8f','Blue'],['#4a1f8a','Violet'],['#c79a00','Yellow']]],['units','Units',[['km','Kilometres'],['mi','Miles']]],
 ['fuelType','Fuel',[['petrol','Petrol'],['diesel','Diesel']]],['litres','Engine size, litres',[.6,8,.1]],['redline','Redline, rpm',[2000,12000,100]],
 ['maxRpm','Rev counter ends at, rpm',[3000,14000,500]],['limit','Speed warning, km/h',[20,300,5]],['hot','Coolant warning, °C',[80,130,1]]];
 $('form').innerHTML=F.map(([k,n,o])=>`<div class="f"><label for="s-${k}">${n}</label>${Array.isArray(o[0])?`<select id="s-${k}">${o.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select>`:`<input id="s-${k}" type="number" inputmode="decimal" min="${o[0]}" max="${o[1]}" step="${o[2]}">`}</div>`).join('');
@@ -400,7 +402,7 @@ function look(){
 const want=set.look==='3d'&&!no3d&&!!window.THREE&&!!window.Scene3D;
 $('drive').classList.toggle('three',want);
 if(want&&!scene){try{scene=Scene3D($('scene'),palette())}catch(e){no3d=true;$('drive').classList.remove('three');return}}
-if(want)scene.resize()}
+if(want){scene.paint(set.paint);scene.resize()}}
 $('scene').addEventListener('scenelost',()=>{no3d=true;look();drawTach()});
 $('three').addEventListener('load',()=>{const s=document.createElement('script');s.src='scene3d.js';
 s.onload=()=>Promise.race([document.fonts.load('700 40px "Chakra Petch"'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(()=>{look();drawTach()});document.body.append(s)});
@@ -435,7 +437,7 @@ let was=performance.now();
 (function frame(){
 const t=performance.now(),dt=(t-was)/1000;was=t;
 const r=val('rpm')??0;shown=calm.matches?r:shown+(r-shown)*(1-Math.exp(-dt*11));
-if(view==='drive'&&scene&&$('drive').classList.contains('three'))scene.draw({rpm:shown,speed:val('speed')??0,max:set.maxRpm,red:set.redline,still:calm.matches},dt);
+if(view==='drive'&&scene&&$('drive').classList.contains('three'))scene.draw({rpm:shown,speed:val('speed')??0,max:set.maxRpm,red:set.redline,limit:set.limit,still:calm.matches},dt);
 else if(view==='drive'&&litClip){const x=Math.min(1,shown/set.maxRpm)*tachW;litClip.setAttribute('width',x);needle.setAttribute('transform',`translate(${x})`)}
 requestAnimationFrame(frame)})();
 const ro=new ResizeObserver(()=>{look();drawTach();slow()});ro.observe($('main'));
