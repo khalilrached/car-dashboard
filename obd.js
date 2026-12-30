@@ -326,7 +326,7 @@
         cool += (88 + load / 22 - cool) * 0.004;
         fuel -= dt * 0.0006;
         const maf = rpm / 120 * 1.6 * 0.82 * (load / 100) * 1.16;
-        const s = { rpm, speed: Math.round(v), throttle: thr, load, coolant: cool, fuel, maf,
+        const s = { fuelRate: maf / 14.7 / 745 * 3600, rpm, speed: Math.round(v), throttle: thr, load, coolant: cool, fuel, maf,
           volts: 14.1 + Math.sin(tick / 40) * 0.08, intake: 31 - v * 0.03, ambient: 24,
           map: 24 + load * 0.72, timing: 11 + rpm / 260 - load / 14, oil: cool + 5 };
         for (const k in s) this.on.value(k, s[k]);

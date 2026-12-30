@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07060d"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><style>[hidden]{display:none!important}</style></head><body>
 <title>Car dashboard</title>
-<meta name="claude:search" content="A tablet dashboard for a car, fed by an OBD-II Bluetooth adapter and styled as a racing game HUD. A round rev counter with speed, shift lights and throttle, plus coolant, fuel, battery and load bars, sits over a first-person neon city road that moves with your speed. Also has sensor graphs, a trip computer and a fault code reader. Opens on a simulated drive. Also known as a digital instrument cluster or OBD2 scanner.">
+<meta name="claude:search" content="A tablet dashboard for a car, fed by an OBD-II Bluetooth adapter and styled as a racing game HUD. A round rev counter with speed, shift lights and throttle, plus coolant, fuel, battery and load bars, sits over a first-person neon city road that moves with your speed. Also has sensor graphs, a trip computer and a fault code reader. Opens with a start screen and a 3D garage where you pick your car, then runs a simulated drive. Also known as a digital instrument cluster or OBD2 scanner.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
@@ -179,9 +179,64 @@ dd{color:var(--acc)}dl>div:nth-child(even) dd{color:var(--cy)}
 .f select,.f input{border-radius:0;border-color:var(--line);color:var(--cy)}
 section:not([hidden])>*{animation:glitch .28s steps(3) 1}
 @keyframes glitch{0%{transform:translateX(-10px);opacity:.3}35%{transform:translateX(7px);opacity:1}70%{transform:translateX(-3px)}100%{transform:none}}
+/* opening screen and garage */
+#intro{position:fixed;inset:0;z-index:20;background:radial-gradient(90% 60% at 50% 62%,#1a1036,#07060d 75%);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;
+padding:max(20px,env(safe-area-inset-top,0px)) max(3vw,20px,env(safe-area-inset-right,0px)) max(22px,env(safe-area-inset-bottom,0px)) max(3vw,20px,env(safe-area-inset-left,0px))}
+#intro canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+#intro::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(#07060dcc,#07060d00 26%,#07060d00 60%,#07060de6)}
+#intro>div{position:relative;z-index:2}
+#intro.out{opacity:0;transform:scale(1.06);transition:opacity .35s,transform .35s cubic-bezier(.4,0,1,1);pointer-events:none}
+.iTop{display:flex;justify-content:space-between;align-items:start;gap:20px}
+.iTop h2{font:700 clamp(38px,7.4vw,104px)/.88 var(--num);text-transform:uppercase;letter-spacing:-.02em;color:var(--acc);text-shadow:.025em 0 0 #ff2e6399,-.025em 0 0 #27e7ff99;overflow-wrap:anywhere}
+.garage .iTop h2{font-size:clamp(34px,5.4vw,76px)}
+.iTop p{color:var(--cy);font-size:clamp(17px,1.7vw,22px);margin-top:10px}
+.iMid{display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.start .iMid{display:none}.start .iTop{grid-row:1}.start .iBot{grid-row:3}
+.arrow{pointer-events:auto;width:88px;height:120px;padding:18px;border:0;background:none}
+.arrow::before{content:"";display:block;height:100%;background:var(--cy);clip-path:polygon(0 50%,60% 0,100% 0,40% 50%,100% 100%,60% 100%)}
+.arrow.next{transform:scaleX(-1)}.arrow:active::before{background:var(--acc)}.arrow:focus-visible{outline:0}.arrow:focus-visible::before{background:var(--ink)}
+.iBot{display:grid;gap:16px}
+.go{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.go .btn{min-height:60px;font-size:20px;padding-inline:34px}
+#iGo{position:relative;overflow:hidden}
+#iGo i{position:absolute;inset:auto 0 0;height:6px;background:var(--hot);transform-origin:0 0;transform:scaleX(0)}
+.timed #iGo i{animation:fill var(--wait) linear forwards}
+@keyframes fill{to{transform:scaleX(1)}}
+#iBoot{list-style:none;color:var(--dim);font-size:16px;display:flex;flex-wrap:wrap;gap:4px 26px}
+#iBoot b{color:var(--cy);font-weight:600}
+.garage #iBoot,.start .pickers{display:none}
+.pickers{display:grid;gap:14px}
+#iCars{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-block:2px}
+#iCars button{flex:1 0 auto;min-height:54px;padding:6px 18px;border:0;background:var(--panel);color:var(--ink);font-weight:600;font-size:17px;clip-path:var(--cut)}
+#iCars button[aria-pressed=true]{background:var(--cy);color:#001216}
+#iCars button:focus-visible{outline:0;background:var(--ink);color:var(--bg)}
+.iRow{display:flex;gap:14px 26px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#iPaint{display:flex;gap:4px;flex-wrap:wrap}
+#iPaint button{width:48px;height:48px;border:0;background:none;padding:7px}
+#iPaint button::before{content:"";display:block;height:100%;background:var(--p);transform:skewX(-14deg);box-shadow:inset 0 0 0 1px #fff4}
+#iPaint button[aria-pressed=true]::before{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
+.name{display:flex;align-items:center;gap:10px;color:var(--dim)}
+.name input{width:190px;min-height:52px;padding:6px 14px;border:2px solid var(--line);background:var(--panel);color:var(--cy);font-size:18px}
+.mine{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 14px;background:var(--panel);clip-path:var(--cut);padding:14px 18px}
+.mine img{grid-column:1/-1;width:100%;max-height:190px;object-fit:contain}
+.mine strong{font:700 26px/1.1 var(--num);color:var(--acc);display:block;overflow-wrap:anywhere}
+.mine span{color:var(--dim)}
+@media(max-width:700px){.arrow{width:60px;height:96px;padding:14px}.go .btn{padding-inline:22px;font-size:18px;min-height:56px}.name{flex:1 1 100%}.name input{flex:1;width:auto}.iRow .go{flex:1}.iRow .go .btn{flex:1}}
+@media(min-width:701px) and (max-width:1180px){#iPaint{gap:0}#iPaint button{width:44px;padding:7px 5px}.name input{width:120px}.iRow{gap:12px;flex-wrap:nowrap}#iPaint{flex:none}.iRow .btn{padding-inline:22px;font-size:18px;white-space:nowrap}#iCars button{padding-inline:13px;font-size:16px}}
+@media(min-width:701px) and (max-width:900px){.iRow{flex-wrap:wrap}}
+@media(max-height:620px) and (orientation:landscape){.iBot,.pickers{gap:10px}.iTop p{margin-top:4px}#iCars button{min-height:48px}}
 @media(max-width:560px){header .btn{padding-inline:14px}header{gap:8px}#clock{font-size:21px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
+
+<div id="intro" class="start" role="dialog" aria-modal="true" aria-label="Opening screen">
+<div class="iTop"><div><h2 id="iName">Car dashboard</h2><p id="iSpec"></p></div><button class="btn alt" id="iClose" hidden>Close</button></div>
+<div class="iMid"><button class="arrow" id="iPrev" aria-label="Previous car"></button><button class="arrow next" id="iNext" aria-label="Next car"></button></div>
+<div class="iBot"><ul id="iBoot"></ul>
+<div class="pickers"><div id="iCars" role="group" aria-label="Car"></div>
+<div class="iRow"><div id="iPaint" role="group" aria-label="Paint"></div><label class="name">Name <input id="iNick" maxlength="16" autocomplete="off" enterkeyhint="done"></label><div class="go"><button class="btn" id="iPick">Choose this car</button></div></div></div>
+<div class="go" id="iStart"><button class="btn" id="iGo"><span>Choose your car</span><i></i></button><button class="btn alt" id="iChange">Change car</button></div>
+</div></div>
 
 <header class="x">
 <h1>Car dashboard</h1>
@@ -234,8 +289,10 @@ section:not([hidden])>*{animation:glitch .28s steps(3) 1}
 <p class="foot">Not sure which you have? Try Bluetooth LE first. Pair a classic adapter in the tablet’s Bluetooth settings beforehand; the PIN is usually 1234 or 0000.</p>
 <details><summary>Adapter messages</summary><pre id="log">Nothing yet</pre></details>
 </div>
-<div><h2>Settings</h2><div id="form" style="display:grid;gap:10px"></div>
-<button class="btn alt" id="full">Full screen</button></div>
+<div><h2>Your car</h2><div class="mine"><img id="mPic" alt="" hidden><div><strong id="mName"></strong><span id="mSpec"></span></div><button class="btn alt" id="mGo">Change car</button></div>
+<h2>Settings</h2><div id="form" style="display:grid;gap:10px"></div>
+<button class="btn alt" id="full">Full screen</button>
+<p class="foot">Concept car model: “Car Concept” by Eric Chadwick, © 2024 Darmstadt Graphics Group, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, simplified. Other cars by Rgsdev, CC0.</p></div>
 </div></section>
 </main>
 
@@ -246,7 +303,7 @@ section:not([hidden])>*{animation:glitch .28s steps(3) 1}
 <script>{
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('cardash.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('cardash.'+k,JSON.stringify(v))}catch{}}};
-const set=Object.assign({look:'3d',units:'km',fuelType:'petrol',litres:1.6,redline:6000,maxRpm:7000,limit:120,hot:108},store.get('set',{}));
+const set=Object.assign({look:'3d',units:'km',fuelType:'petrol',litres:1.6,redline:6000,maxRpm:7000,limit:120,hot:108,intro:'on',car:'',cars:{}},store.get('set',{}));
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const K=0.621371;
 
@@ -411,15 +468,70 @@ addEventListener('pagehide',saveTrip);
 $('full').onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{$('full').textContent='Full screen is not available here'}};
 
 /* ---- settings ---- */
-const F=[['look','Drive screen',[['3d','3D'],['flat','Flat']]],['units','Units',[['km','Kilometres'],['mi','Miles']]],
+const F=[['intro','Opening screen',[['on','On'],['off','Off']]],['look','Drive screen',[['3d','3D'],['flat','Flat']]],['units','Units',[['km','Kilometres'],['mi','Miles']]],
 ['fuelType','Fuel',[['petrol','Petrol'],['diesel','Diesel']]],['litres','Engine size, litres',[.6,8,.1]],['redline','Redline, rpm',[2000,12000,100]],
 ['maxRpm','Rev counter ends at, rpm',[3000,14000,500]],['limit','Speed warning, km/h',[20,300,5]],['hot','Coolant warning, °C',[80,130,1]]];
 $('form').innerHTML=F.map(([k,n,o])=>`<div class="f"><label for="s-${k}">${n}</label>${Array.isArray(o[0])?`<select id="s-${k}">${o.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select>`:`<input id="s-${k}" type="number" inputmode="decimal" min="${o[0]}" max="${o[1]}" step="${o[2]}">`}</div>`).join('');
 for(const [k,,o] of F){const el=$('s-'+k);el.value=set[k];el.onchange=()=>{
 if(Array.isArray(o[0]))set[k]=el.value;else{const v=parseFloat(el.value);if(!isNaN(v))set[k]=Math.min(o[1],Math.max(o[0],v));el.value=set[k]}
-store.set('set',set);apply()}}
+store.set('set',set);keepCar();apply()}}
 function apply(){
+showMine();
 $('spUnit').textContent=unit('speed');look();drawDial();drawGauges();showTrip();slow()}
+
+/* ---- your car: opening screen, garage and the settings each car brings ---- */
+const CARS={hatch:['Hatchback','petrol',1.4,6000,7000,'#f2c200'],sedan:['Sedan','petrol',1.6,6000,7000,'#1f7fe0'],suv:['SUV','diesel',2,4500,6000,'#e8e8ee'],pickup:['Pickup','diesel',2.8,4200,5500,'#f0561a'],van:['Van','diesel',2,4500,6000,'#5a35d6'],
+muscle:['Muscle car','petrol',5,6500,8000,'#e01226'],roadster:['Roadster','petrol',2,7000,8000,'#12a56b'],sports:['Sports car','petrol',3.5,8000,9000,'#e01226'],concept:['Concept car','petrol',3,7000,8000,'#1f7fe0']};
+const PAINT=[['Yellow','#f2c200'],['Orange','#f0561a'],['Red','#e01226'],['Pink','#ff2e8a'],['Violet','#5a35d6'],['Blue','#1f7fe0'],['Green','#12a56b'],['White','#e8e8ee'],['Silver','#8b8f9c'],['Black','#15151c']];
+const KEEP=['fuelType','litres','redline','maxRpm','hot'],ids=Object.keys(CARS);
+if(!CARS[set.car])set.car='';if(!set.cars||typeof set.cars!=='object')set.cars={};
+const carOf=id=>{const [,fuelType,litres,redline,maxRpm,paint]=CARS[id];return {fuelType,litres,redline,maxRpm,hot:108,paint,name:'',...set.cars[id]}};
+const nameOf=id=>carOf(id).name||CARS[id][0];
+const specOf=c=>`${c.litres.toFixed(1)} L ${c.fuelType}, redline ${c.redline} rpm`;
+function keepCar(){if(!set.car)return;const c=set.cars[set.car]=carOf(set.car);for(const k of KEEP)c[k]=set[k];store.set('set',set)}
+function showMine(){const id=set.car;$('mName').textContent=id?nameOf(id):'No car chosen';$('mSpec').textContent=id?(carOf(id).name?CARS[id][0]+', ':'')+specOf(carOf(id)):'';$('mGo').textContent=id?'Change car':'Choose a car';
+const p=id&&store.get('pic',null);$('mPic').hidden=!p;if(p)$('mPic').src=p}
+let held=false,intro='',gar=null,at='',draft={},auto=0,sweepAt=0;
+// On start the needle runs to the end of the dial and back, as in a real car.
+const sweep=(r,t)=>{if(!sweepAt||calm.matches)return r;const q=(t-sweepAt)/1100;if(q>=1){sweepAt=0;return r}return q<0?r:Math.max(r*q,set.maxRpm*Math.sin(Math.PI*q))};
+function stage(){if(gar||!window.THREE)return;const go=()=>{if(!intro||gar||!window.Garage)return;const c=document.createElement('canvas');c.setAttribute('role','img');c.setAttribute('aria-label','Your car on a turntable');$('intro').prepend(c);c.addEventListener('pointerdown',()=>{held=true;clearTimeout(auto);$('intro').classList.remove('timed')});
+try{gar=Garage(c,palette());gar.resize();c.addEventListener('webglcontextlost',()=>{if(gar){const g=gar;gar=null;g.stop()}});pose()}catch{gar=null;c.remove()}};
+if(window.Garage)return go();const s=document.createElement('script');s.src='garage.js';s.onload=go;document.body.append(s)}
+const now=()=>draft[at]??=carOf(at);
+function pose(){if(gar&&at)gar.show(at,now().paint).then(count,count)}
+function openIntro(mode){
+intro=mode;held=false;draft={};at=set.car||'hatch';const el=$('intro');clearTimeout(auto);el.hidden=false;el.className=mode;for(const n of ['header','main','nav'])document.querySelector(n).inert=true;
+el.setAttribute('aria-label',mode==='start'?'Opening screen':'Choose your car');
+const has=!!set.car;$('iStart').hidden=mode!=='start';$('iChange').hidden=!has;$('iClose').hidden=mode==='start'||!has;$('iGo').firstChild.textContent=has?'Drive':'Choose your car';
+if(mode==='start'){$('iName').textContent=has?nameOf(at):'Car dashboard';$('iSpec').textContent=has?(carOf(at).name?CARS[at][0]+', ':'')+specOf(carOf(at)):'Pick the car that matches yours and the gauges set themselves up.';
+$('iBoot').innerHTML=[['Gauges','ready'],['Road view',set.look==='3d'?'on':'flat'],['Adapter','not connected'],['Speed warning',fmt(conv('speed',set.limit))+' '+unit('speed')]].map(([a,b])=>`<li>${a} <b>${b}</b></li>`).join('');
+if(has)auto=setTimeout(count,set.look==='3d'?6000:0)}
+else drawGarage();
+stage();pose();(mode==='start'?$('iGo'):$('iPick')).focus({preventScroll:true})}
+// With a car already chosen the opening screen moves on by itself, once the car has been seen; touching the car stops that.
+function count(){const el=$('intro');clearTimeout(auto);if(intro!=='start'||!set.car||el.classList.contains('timed')||held)return;el.style.setProperty('--wait','5s');el.classList.add('timed');auto=setTimeout(closeIntro,5000)}
+function closeIntro(){clearTimeout(auto);if(!intro)return;intro='';const el=$('intro');el.classList.add('out');for(const n of ['header','main','nav'])document.querySelector(n).inert=false;
+const g=gar;gar=null;setTimeout(()=>{if(g)g.stop();if(!intro)el.hidden=true},calm.matches?0:360);sweepAt=performance.now()+250;look()}
+function drawGarage(){const c=now();$('iName').textContent=c.name||CARS[at][0];$('iSpec').textContent=specOf(c)+'. Adjust in Setup if yours differs.';
+if(!$('iCars').children.length){$('iCars').innerHTML=ids.map(i=>`<button data-c="${i}">${CARS[i][0]}</button>`).join('');$('iPaint').innerHTML=PAINT.map(([n,h])=>`<button data-p="${h}" style="--p:${h}" aria-label="${n}"></button>`).join('')}
+for(const b of $('iCars').children){const on=b.dataset.c===at;b.setAttribute('aria-pressed',on);if(on)$('iCars').scrollLeft=b.offsetLeft-$('iCars').clientWidth/2+b.offsetWidth/2}
+for(const b of $('iPaint').children)b.setAttribute('aria-pressed',b.dataset.p===c.paint);
+if(document.activeElement!==$('iNick'))$('iNick').value=c.name;$('iNick').placeholder=CARS[at][0]}
+const turnTo=id=>{at=id;$('iNick').blur();drawGarage();pose()},step=d=>turnTo(ids[(ids.indexOf(at)+d+ids.length)%ids.length]);
+$('iPrev').onclick=()=>step(-1);$('iNext').onclick=()=>step(1);
+$('iCars').onclick=e=>{const b=e.target.closest('button');if(b)turnTo(b.dataset.c)};
+$('iPaint').onclick=e=>{const b=e.target.closest('button');if(b){now().paint=b.dataset.p;drawGarage();pose()}};
+$('iNick').oninput=()=>{now().name=$('iNick').value.trim();drawGarage()};
+$('iNick').onkeydown=e=>{if(e.key==='Enter')$('iNick').blur()};
+$('intro').addEventListener('keydown',e=>{if(e.target===$('iNick'))return;if(intro==='garage'&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))step(e.key==='ArrowLeft'?-1:1);else if(e.key==='Escape'&&set.car)closeIntro()});
+$('iGo').onclick=()=>set.car?closeIntro():openIntro('garage');$('iChange').onclick=()=>openIntro('garage');$('iClose').onclick=()=>closeIntro();$('mGo').onclick=()=>openIntro('garage');
+$('iPick').onclick=()=>{const c=now();
+// Engine figures typed into Setup before there was a garage are kept for the first car.
+if(!set.car&&(set.redline!==6000||set.maxRpm!==7000||set.litres!==1.6||set.fuelType!=='petrol'||set.hot!==108))for(const k of KEEP)c[k]=set[k];
+set.car=at;set.cars[at]=c;for(const k of KEEP)set[k]=c[k];store.set('set',set);
+try{const p=gar&&gar.shot();store.set('pic',p||null)}catch{store.set('pic',null)}
+for(const [k] of F)$('s-'+k).value=set[k];apply();go('drive');closeIntro()};
+addEventListener('resize',()=>{if(gar)gar.resize()});
 
 /* ---- 3D drive view: falls back to the flat rev counter whenever it cannot run ---- */
 let scene=null,no3d=false;
@@ -430,7 +542,7 @@ $('drive').classList.toggle('three',want);
 if(want&&!scene){try{scene=Scene3D($('scene'),palette())}catch(e){no3d=true;$('drive').classList.remove('three');document.body.classList.remove('hud');return}}
 document.body.classList.toggle('hud',want&&!$('drive').hidden);if(want)scene.resize()}
 $('scene').addEventListener('scenelost',()=>{no3d=true;look()});
-$('three').addEventListener('load',()=>{const s=document.createElement('script');s.src='scene3d.js';
+$('three').addEventListener('load',()=>{if(intro)stage();const s=document.createElement('script');s.src='scene3d.js';
 s.onload=()=>Promise.race([document.fonts.load('700 40px "Chakra Petch"'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(()=>{look()});document.body.append(s)});
 
 /* ---- views ---- */
@@ -446,6 +558,7 @@ $('tripReset').onclick=()=>{trip=fresh();ptAcc=0;saveTrip();showTrip()};
 /* ---- refresh ---- */
 function slow(){
 const v=val('speed'),r=val('rpm');
+if(intro&&state==='live'&&v>5)closeIntro();
 const d=new Date();$('clock').textContent=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 const c=val('coolant'),b=val('volts'),f=val('fuel');
 const a=c>=set.hot?`Coolant at ${fmt(c)} °C. Stop when safe.`:v>set.limit?`Over ${fmt(conv('speed',set.limit))} ${unit('speed')}`:b!=null&&b<lowV()?`Battery low, ${fmt(b,1)} V`:f!=null&&f<=10?`Fuel low, ${fmt(f)}%`:'';
@@ -466,10 +579,12 @@ let was=performance.now(),vS=null,gS=0;
 const t=performance.now(),dt=(t-was)/1000;was=t;
 const r=val('rpm')??0;shown=calm.matches?r:shown+(r-shown)*(1-Math.exp(-dt*11));
 const v=val('speed');if(v==null){vS=null;gS=0}else if(vS==null)vS=v/3.6;else if(dt>0){const p=vS;vS+=(v/3.6-vS)*Math.min(1,dt*2);gS+=((vS-p)/dt/9.81-gS)*Math.min(1,dt*4)}
-if(view==='drive'){moveDial(shown,dt);if($('drive').classList.contains('three'))scene.draw({speed:v??0,limit:set.limit,still:calm.matches},dt)}
+if(gar)gar.draw(dt,intro,calm.matches);
+if(view==='drive'){moveDial(sweep(shown,t),dt);if($('drive').classList.contains('three')&&!intro)scene.draw({speed:v??0,limit:set.limit,still:calm.matches},dt)}
 requestAnimationFrame(frame)})();
 const ro=new ResizeObserver(()=>{look();slow()});ro.observe($('main'));
 
 car=null;drawList();apply();go('drive');use(o=>new OBD.Demo(o));
+if(set.intro==='on'||!set.car)openIntro('start');else $('intro').hidden=true;
 }</script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})</script></body></html>
