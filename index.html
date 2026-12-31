@@ -107,7 +107,7 @@ background:radial-gradient(60% 75% at 0 100%,#07060df2 20%,#07060d00 75%),radial
 #map .maplibregl-marker{position:absolute;left:0;top:0}#map .maplibregl-control-container{display:none}
 .mapped #map{visibility:visible}.mapped #scene{visibility:hidden}
 .pin{width:44px;height:44px;background:var(--acc);clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
-#rider{position:absolute;left:0;top:0;width:360px;height:240px;pointer-events:none;display:none}
+#rider{position:absolute;left:0;top:0;width:360px;height:240px;transform-origin:180px 136px;pointer-events:none;display:none}
 .mapped:not(.free) #rider{display:block}
 .mapBar,#street,#credit{display:none;position:absolute;z-index:3}
 .wantmap .mapBar{display:flex;gap:8px;top:72px;left:max(2.6vw,16px,env(safe-area-inset-left,0px));align-items:center;flex-wrap:wrap;max-width:340px}
@@ -116,6 +116,19 @@ background:radial-gradient(60% 75% at 0 100%,#07060df2 20%,#07060d00 75%),radial
 .mapped #street:not(:empty){display:block;top:74px;left:50%;transform:translateX(-50%);max-width:40vw;background:#07060dd9;color:var(--acc);font:700 22px/1.2 var(--num);padding:8px 26px;clip-path:var(--cut);text-align:center}
 .mapped #credit{display:block;top:74px;right:max(2.6vw,16px,env(safe-area-inset-right,0px));font-size:12px;color:var(--ink);text-shadow:0 0 4px var(--bg),0 0 2px var(--bg)}#credit a{color:inherit}
 .mapped .stage::after{background:linear-gradient(#07060dcc,#07060d00 20%),linear-gradient(#07060d00 62%,#07060de0 84%),radial-gradient(48% 66% at 0 100%,#07060df8 45%,#07060d00 78%),radial-gradient(44% 70% at 100% 100%,#07060de6 25%,#07060d00 78%)!important}
+
+@media(min-width:821px) and (orientation:landscape){
+/* status left, street centre, map controls right; the middle stays clear for the road */
+.wantmap .mapBar{left:auto;right:max(2.6vw,16px,env(safe-area-inset-right,0px));justify-content:flex-end;max-width:none;width:min(33vw,460px)}
+.mapBar span:not(:empty){order:9}
+.mapped #street:not(:empty){max-width:32vw;top:70px;font-size:clamp(18px,1.6vw,26px)}
+.mapped #credit{top:auto;right:auto;bottom:4px;left:50%;transform:translateX(-50%);white-space:nowrap}
+#drive.three.mapped{padding-bottom:28px}
+.mapped .low{grid-template-columns:minmax(0,27%) minmax(0,1fr) minmax(0,min(30vw,52vh))}
+.mapped .gauges{transform:rotateY(12deg)}.mapped .dial{transform:rotateY(-8deg)}
+.mapped .dial::before{content:"";position:absolute;inset:2%;border-radius:50%;background:radial-gradient(#07060df2 60%,#07060db3)}
+.mapped .side{font-size:clamp(15px,1vw,19px)}
+}
 
 /* engine */
 .eng{display:grid;grid-template-columns:minmax(280px,4fr) minmax(0,7fr);gap:3vw}
@@ -578,7 +591,7 @@ if(map){map.resize();return}
 if(mapAsked||!navigator.onLine)return;mapAsked=true;
 js('maplibre-gl.js').then(()=>js('map.js')).then(()=>{
 place=Place();if(set.gps==='on'||state==='live')place.start();
-map=MapView($('map'),palette(),{ready(){},free(f){$('drive').classList.toggle('free',f);$('mBack').hidden=!f},drop:()=>innerWidth>820&&innerWidth>innerHeight?.16:.34,fail(e){console.warn('Map:',e&&e.message);retryMap()}})})
+map=MapView($('map'),palette(),{ready(){},free(f){$('drive').classList.toggle('free',f);$('mBack').hidden=!f},drop:()=>innerWidth>820&&innerWidth>innerHeight?.2:.3,fail(e){console.warn('Map:',e&&e.message);retryMap()}})})
 .catch(e=>{if(map){map.stop();map=null}if(window.MapView)mapDead=true;else retryMap();console.warn('Map:',e&&e.message)})}
 // A first load that failed (tunnel, weak signal) is tried again until it works.
 let mapTry=0;
@@ -594,7 +607,7 @@ if(!map.free){const turn=((place.heading-before+540)%360-180)/Math.max(dt,.001);
 if(!rider&&window.Garage){const c=document.createElement('canvas');c.dataset.still=1;c.style.cssText='width:100%;height:100%';$('rider').append(c);try{rider=Garage(c,palette());rider.resize()}catch{rider={show:async()=>{},draw(){}}}}
 else if(!rider&&!riding){riding='wait';js('garage.js').catch(()=>{})}
 if(rider){const id=set.car||'hatch',p=carOf(id).paint;if(riding!==id+p){riding=id+p;rider.show(id,p).catch(()=>{})}rider.draw(dt,'road',true,lean)}
-const q=map.screen();if(q)$('rider').style.transform=`translate(${(q[0]-180).toFixed(1)}px,${(q[1]-136).toFixed(1)}px)`}
+const q=map.screen();if(q)$('rider').style.transform=`translate(${(q[0]-180).toFixed(1)}px,${(q[1]-136).toFixed(1)}px) scale(${q[2].toFixed(3)})`}
 return true}
 function mapNotes(){if(!place){$('mNote').textContent=navigator.onLine?'Loading map':'No internet for the map';return}
 const demo=place.source==='demo',on=place.on();

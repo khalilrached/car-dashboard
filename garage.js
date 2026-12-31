@@ -85,7 +85,7 @@
         // On the map: seen from behind and above at the map's own tilt, leaning into bends.
         if (mode === 'road') {
           for (const m of room.children) m.visible = m === ground; sc.fog = null;
-          const e = 24 * Math.PI / 180, r = 9.4; cam.fov = 30; cam.position.set(Math.sin(lean) * r * Math.cos(e), 0.6 + r * Math.sin(e), Math.cos(lean) * r * Math.cos(e)); cam.lookAt(0, 0.6, 0); cam.updateProjectionMatrix(); gl.render(sc, cam); return;
+          const e = 30 * Math.PI / 180, r = 9.4; cam.fov = 30; cam.position.set(Math.sin(lean) * r * Math.cos(e), 0.6 + r * Math.sin(e), Math.cos(lean) * r * Math.cos(e)); cam.lookAt(0, 0.6, 0); cam.updateProjectionMatrix(); gl.render(sc, cam); return;
         }
         const intro = mode === 'start', a = 2.55 + turn, d = (intro ? 8.2 : 9.6) * Math.max(1, 1.45 / cam.aspect), e = intro ? 0.9 : 1.9;
         cam.position.set(Math.sin(a) * d, e, Math.cos(a) * d); cam.lookAt(0, intro ? 0.75 : 0.3, 0); cam.updateProjectionMatrix(); gl.render(sc, cam);

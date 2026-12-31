@@ -87,7 +87,7 @@
           'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, ['coalesce', ['get', 'render_height'], 8]], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.86, 'fill-extrusion-vertical-gradient': true } },
         text('lane', 'transportation_name', { minzoom: 16.8, filter: road(['minor', 'residential']), layout: { 'symbol-placement': 'line', 'text-size': 12, 'text-font': ['Noto Sans Regular'], 'text-pitch-alignment': 'viewport', 'symbol-spacing': 900, 'text-padding': 40 }, paint: { 'text-color': '#a79fc9' } }),
         text('street', 'transportation_name', { minzoom: 14, filter: road([...BIG, ...MID]), layout: { 'symbol-placement': 'line', 'text-size': 14, 'text-pitch-alignment': 'viewport', 'symbol-spacing': 700, 'text-padding': 30 } }),
-        text('place', 'place', { filter: ['match', ['get', 'class'], ['city', 'town', 'suburb', 'quarter', 'neighbourhood', 'village'], true, false], layout: { 'text-size': ['match', ['get', 'class'], 'city', 24, 'town', 20, 15], 'text-transform': 'uppercase', 'text-letter-spacing': 0.12 }, paint: { 'text-color': P.acc } })
+        text('place', 'place', { filter: ['match', ['get', 'class'], ['city', 'town'], true, false], layout: { 'text-size': ['match', ['get', 'class'], 'city', 24, 'town', 20, 15], 'text-transform': 'uppercase', 'text-letter-spacing': 0.12 }, paint: { 'text-color': P.acc } })
       ]
     };
   }
@@ -95,7 +95,7 @@
   window.MapView = function (el, P, on) {
     const L = window.maplibregl; if (!L) throw new Error('No map library');
     let pressing = false, map, alive = true, seen = false, zoom = 17, held = 0, checked = 0, name = '', last = null;
-    map = new L.Map({ container: el, style: style(P), center: ROUTE[0], zoom: 16.5, pitch: 66, maxPitch: 80, attributionControl: false, pixelRatio: Math.min(devicePixelRatio || 1, 1.5), fadeDuration: 150, dragRotate: true, touchPitch: true });
+    map = new L.Map({ container: el, style: style(P), center: ROUTE[0], zoom: 17.5, pitch: 60, maxPitch: 80, attributionControl: false, pixelRatio: Math.min(devicePixelRatio || 1, 1.5), fadeDuration: 150, dragRotate: true, touchPitch: true });
     const dot = document.createElement('div'); dot.className = 'pin'; const pin = new L.Marker({ element: dot, rotationAlignment: 'map', pitchAlignment: 'map' });
     const api = {
       free: false,
@@ -106,11 +106,12 @@
         last = place.at;
         if (api.free) { pin.setLngLat(place.at).setRotation(place.heading).addTo(map); if ((held += dt) > 12 && (speed || 0) > 3) api.recentre(); return; }
         if (pressing) return;
-        zoom += (18.1 - Math.min(2.3, (speed || 0) * 0.062) - zoom) * (still ? 1 : Math.min(1, dt * 0.7));
-        const h = el.clientHeight; map.jumpTo({ center: place.at, bearing: place.heading, pitch: 66, zoom, padding: { top: h * on.drop(), bottom: 0, left: 0, right: 0 } });
+        const h = el.clientHeight, tall = Math.log2(Math.max(0.55, Math.min(1.8, h / 760)));   // same stretch of road on any screen
+        zoom += (18.7 + tall - Math.min(1.1, (speed || 0) * 0.03) - zoom) * (still ? 1 : Math.min(1, dt * 0.7));
+        map.jumpTo({ center: place.at, bearing: place.heading, pitch: 60, zoom, padding: { top: h * on.drop(), bottom: 0, left: 0, right: 0 } });
         if ((checked += dt) > 1 && map.isStyleLoaded()) { checked = 0; const q = map.project(place.at), f = map.queryRenderedFeatures([[q.x - 14, q.y - 14], [q.x + 14, q.y + 14]], { layers: ['named'] })[0]; name = f ? f.properties['name:latin'] || f.properties.name || f.properties.ref || '' : ''; }
       },
-      screen() { if (!last) return null; const q = map.project(last); return [q.x, q.y]; },
+      screen() { if (!last) return null; const q = map.project(last); return [q.x, q.y, 0.62 * 2 ** ((map.getZoom() - 18.2) * 0.5)]; },
       road: () => name, loaded: () => seen,
       stop() { alive = false; map.remove(); }
     };
